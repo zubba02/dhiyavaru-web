@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>
+(()=>{let t;try{t=localStorage.getItem('raalhu-theme')}catch{}
+document.documentElement.dataset.theme=t==='light'?'light':'dark';
+})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maldives tides and currents · Dhiyavaru</title>
+<meta name="description" content="Tide times, heights and tidal currents (dhiyavaru and oivaru) for every island, lagoon and kandu in the Maldives, from a whole-Maldives Thetis model. Drift tracking, plume spreading and tide-gauge checks.">
+<meta property="og:title" content="Dhiyavaru: Maldives tides and currents">
+<meta name="theme-color" content="#060e1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23060e1e'/%3E%3Cpath d='M5 19c3-3 5-3 8 0s5 3 8 0 4-2 6-1M5 25c3-3 5-3 8 0s5 3 8 0 4-2 6-1M11 13V6M8.5 8.5 11 6l2.5 2.5M21 6v7M18.5 10.5 21 13l2.5-2.5' fill='none' stroke='%23a6c9ff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* Dhiyavaru: same look as Raalhu (raalhu-web flow/site.css), self-contained */
+@font-face{font-family:Manrope;src:url(img/manrope.woff2) format('woff2');font-weight:200 800;font-display:swap}
+:root,:root[data-theme=dark]{--page:#060e1e;--surface:#0e1b30;--raise:#192c47;--ink:#f7faff;--ink2:#c2d0e7;--ink3:#9eb2d0;--line:#31415d;--line2:#203451;--sea:#a6c9ff;--sea-soft:#19335a;--workspace:#0a1529;--mapbg:#12253e;--header-glass:#060e1ef2;--accent-ink:#04112b;--warn:#f0d5aa;--warn-soft:#352f2a;--hot:#f2b27e;--sea2:var(--sea);--coral:var(--hot);color-scheme:dark}
+:root[data-theme=light]{--page:#f4f8fd;--surface:#fff;--raise:#e9f1fc;--ink:#092447;--ink2:#344f71;--ink3:#506786;--line:#c4d4e7;--line2:#dce6f3;--sea:#154f9f;--sea-soft:#d7e8ff;--workspace:#edf4fd;--mapbg:#cbdff4;--header-glass:#f4f8fdf2;--accent-ink:#fff;--warn:#774619;--warn-soft:#fff2da;--hot:#c2560f;--sea2:var(--sea);--coral:var(--hot);color-scheme:light}
+:root{--font:Manrope,Arial,sans-serif;--bar:74px;--gutter:max(5.6vw,calc((100vw - 1520px)/2))}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:calc(var(--bar) + 12px)}
+body{margin:0;background:var(--page);color:var(--ink);font:400 16px/1.55 var(--font);overflow-x:clip;transition:background-color .4s,color .4s}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--sea)}
+:focus-visible{outline:2px solid var(--sea);outline-offset:2px;border-radius:6px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+#flowNav{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:28px;height:var(--bar);padding:0 var(--gutter);background:var(--header-glass);backdrop-filter:blur(20px);box-shadow:0 1px var(--line2)}
+.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font:800 29px/1 var(--font);letter-spacing:-.055em}
+.brand svg{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.brand small{display:block;font:600 10.5px/1 var(--font);letter-spacing:.02em;color:var(--ink3);margin-top:4px}
+#flowLinks{margin-left:auto;display:flex;align-items:center;gap:6px}
+#flowLinks a,#flowLinks button{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border:0;border-radius:99px;background:none;color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+#flowLinks a:hover,#flowLinks button:hover{background:var(--sea-soft)}
+#flowLinks [aria-current]{background:var(--raise)}
+#themeBtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--raise);color:var(--ink);display:grid;place-items:center;flex:none}
+#themeBtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round}
+:root[data-theme=dark] .flmoon,:root[data-theme=light] .flsun{display:none}
+#flmenu{display:none;height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:none;font-weight:700;font-size:14px}
+
+/* workspace */
+main{padding:20px var(--gutter) 0}
+.ws{border:1px solid var(--line2);background:var(--workspace);border-radius:24px;padding:18px}
+.tool{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:14px;align-items:end;padding-bottom:16px;border-bottom:1px solid var(--line2)}
+.fld{display:grid;gap:6px}
+.fld>label,.fld>.lab{font-size:12px;font-weight:500;color:var(--ink2)}
+.ctl,.fld select,.fld input{height:44px;width:100%;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:15px;font-weight:500}
+.fld select{appearance:none;padding-right:34px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9'%3E%3Cpath d='m1 1 6 6 6-6' fill='none' stroke='%239eb2d0' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 13px center/13px}
+.stepper{display:flex;align-items:center;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.stepper button{width:44px;height:42px;border:0;background:none;color:var(--ink2);display:grid;place-items:center}
+.stepper button:hover{color:var(--sea)}
+.stepper svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8}
+.stepper input{flex:1;height:42px;border:0;background:none;font-weight:500;font-size:15px;color:var(--ink);padding:0 6px}
+.seg{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);height:52px}
+.seg button{border:0;border-radius:7px;background:none;padding:0 16px;font-size:13px;font-weight:600;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--sea);color:var(--accent-ink)}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 14px;font-size:13px;color:var(--ink2)}
+.chip{flex:none;padding:12px 10px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(340px,1fr);gap:14px;align-items:stretch}
+.card{background:var(--surface);border:1px solid var(--line2);border-radius:16px}
+:root[data-theme=dark] .card{background:#0e1b30}
+:root[data-theme=dark] .ws .card{background:color-mix(in srgb,var(--surface) 70%,var(--workspace))}
+
+/* map card */
+.mapcard{display:flex;flex-direction:column;overflow:hidden}
+.mbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line2)}
+.pill{position:relative;display:inline-flex;align-items:center}
+.pill svg.wv{position:absolute;left:13px;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;pointer-events:none}
+.pill select{appearance:none;height:44px;padding:0 36px 0 38px;border:1px solid var(--line);border-radius:10px;background:var(--raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9'%3E%3Cpath d='m1 1 6 6 6-6' fill='none' stroke='%239eb2d0' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 13px center/12px;color:var(--ink);font-weight:600;font-size:15px}
+.mbar .sp{flex:1}
+.ibtn{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--raise);color:var(--ink);display:grid;place-items:center;font-size:20px;line-height:1}
+.ibtn:hover{border-color:var(--sea)}
+.ibtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#mapwrap{position:relative;height:min(72vh,780px);min-height:440px;background:var(--mapbg);touch-action:none}
+#map{display:block;width:100%;height:100%;cursor:grab}
+#map:active{cursor:grabbing}
+#hint{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:none;padding:9px 15px;border-radius:99px;background:var(--sea);color:var(--accent-ink);font-size:13px;font-weight:700;box-shadow:0 8px 22px rgba(0,0,0,.3);white-space:nowrap;z-index:2}
+.legend{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 12px 14px;border-top:1px solid var(--line2)}
+.legend b{font-size:13px;font-weight:600}
+.legend .u{font-size:12px;color:var(--ink2);text-align:right}
+#scaleC{grid-column:1;display:block;width:100%;height:8px;border-radius:9px}
+.ticks{grid-column:1;display:flex;justify-content:space-between;font-size:11px;color:var(--ink2)}
+.legend .note{grid-row:2/span 2;grid-column:2;font-size:12px;color:var(--ink2);max-width:210px;line-height:1.4}
+
+/* insights panel */
+.ins{padding:18px;overflow:auto;max-height:calc(min(72vh,780px) + 148px);scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin:12px 0 18px;border:1px solid var(--line);border-radius:10px;background:var(--raise)}
+.tabs button{height:36px;border:0;border-radius:7px;background:none;font-size:13px;font-weight:600;color:var(--ink2)}
+.tabs button[aria-selected=true]{background:var(--sea);color:var(--accent-ink)}
+.pane[hidden]{display:none}
+.place{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--raise);color:var(--ink);font-size:15px;font-weight:500}
+.ins h2{margin:16px 0 2px;font:500 25px/1.2 var(--font);letter-spacing:-.02em}
+.ins h3{margin:22px 0 8px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ins h3 span{font-size:12px;font-weight:500;color:var(--ink2)}
+.sm{font-size:12.5px;color:var(--ink2)}
+.now{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;margin:22px 0 14px}
+.big{font:500 clamp(54px,5vw,74px)/1 var(--font);letter-spacing:-.04em}
+.big small{font-size:22px;font-weight:500;color:var(--ink2);margin-left:4px;letter-spacing:0}
+.now .cap{font-size:13px;color:var(--ink2);margin-top:10px}
+.now .cap b{display:block;font-weight:600;color:var(--ink)}
+.compass{width:96px;text-align:center;font-size:12px;color:var(--ink2)}
+.compass svg{display:block;width:86px;height:86px;margin:0 auto 4px}
+.compass .ring{fill:none;stroke:var(--ink3);stroke-width:1}
+.compass text{fill:var(--ink2);font-size:8px;font-weight:600}
+.compass #nowArrow{transform-origin:50px 50px;transition:transform .3s}
+.mets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mets>div{padding:12px;border-radius:10px;background:var(--raise);min-height:82px;display:flex;flex-direction:column;gap:4px}
+.mets span{font-size:12.5px;color:var(--ink2)}
+.mets b{font:500 25px/1.1 var(--font);letter-spacing:-.02em;color:var(--ink)}
+.mets b small{font-size:12px;color:var(--ink2);margin-left:2px;letter-spacing:0}
+.mets em{font-style:normal;font-size:11.5px;color:var(--ink3)}
+.row{display:grid;grid-template-columns:1fr 90px;gap:8px;margin-top:8px}
+.chart{border:1px solid var(--line2);border-radius:10px;background:var(--raise);padding:6px 6px 2px;color:var(--ink2)}
+:root[data-theme=dark] .chart{background:#0c1a2f}
+.chart svg{display:block;width:100%;height:170px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--sea)}
+.btn.primary{background:var(--sea);border-color:var(--sea);color:var(--accent-ink)}
+label.btn{cursor:pointer}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-size:11.5px;font-weight:600;color:var(--ink2);padding:7px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.tbl td{padding:7px 6px;border-bottom:1px solid var(--line2)}
+.tbl td.hi{color:var(--hot);font-weight:600}
+.tblw{max-height:300px;overflow:auto;border:1px solid var(--line2);border-radius:10px}
+.note{font-size:12.5px;color:var(--ink2);line-height:1.5;margin:14px 0 0}
+.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.form .w2{grid-column:span 2}.form .w3{grid-column:1/-1}
+.live{font-size:13px;color:var(--ink);min-height:1.5em;margin:12px 0 0}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.kp:empty{display:none}
+.kp>div{padding:12px;border-radius:10px;background:var(--raise);display:flex;flex-direction:column;gap:4px}
+.kp b{font:500 22px/1.1 var(--font);letter-spacing:-.02em}
+.kp span{font-size:12px;color:var(--ink2)}
+.gcard{padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+.gcard.on{border-color:var(--sea);background:var(--sea-soft)}
+.gcard .gh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.gcard .gh b{font-size:16px;font-weight:600}
+.gcard .gh span{font-size:12px;color:var(--ink2)}
+.gcard .btns{margin-top:10px}.gcard .btn{height:38px;font-size:13px}
+
+/* timeline */
+.tl{margin-top:14px;padding:18px 16px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 20px;align-items:center}
+.tl .eyebrow{grid-column:1/-1}
+.tlc{display:flex;align-items:center;gap:6px}
+.tlc .arr{flex:none;width:40px;height:40px;border:0;background:none;color:var(--ink);display:grid;place-items:center}
+.tlc .arr svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+#play{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--sea);color:var(--accent-ink);display:grid;place-items:center}
+#play svg{width:18px;height:18px;fill:currentColor}
+#speed{flex:none;min-width:76px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:600;margin-left:6px}
+#tlSvg{display:block;width:100%;height:78px;cursor:pointer;overflow:visible}
+.tlt{text-align:right}
+#clock{font:500 36px/1 var(--font);letter-spacing:-.03em}
+#clockD{font-size:13px;color:var(--ink2);margin-top:6px}
+#now{margin-top:12px}
+
+/* after the workspace */
+.more{display:flex;flex-wrap:wrap;gap:12px;padding:56px var(--gutter) 40px}
+.more a{display:inline-flex;align-items:center;gap:6px;height:48px;padding:0 20px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.more a:hover{border-color:var(--sea)}
+footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(--line2);font-size:15px}
+.frow{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:30px}
+.frow b{display:block;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px}
+.frow a{display:block;color:var(--ink);text-decoration:none;margin:0 0 9px}
+.frow a:hover{color:var(--sea)}
+.frow p{margin:10px 0 0;color:var(--ink);opacity:.9}
+.fend{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:40px;padding-top:26px;border-top:1px solid var(--line2)}
+.logos{display:flex;align-items:center;gap:20px;padding:12px 24px;border-radius:14px;background:#fff}
+.logos img{height:48px;width:auto;display:block}
+.fend a{color:var(--ink);font-weight:600;text-decoration:none}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;background:rgba(3,10,24,.6);backdrop-filter:blur(4px);padding:16px}
+.modal[hidden]{display:none}
+.modal .box{position:relative;max-width:700px;width:100%;max-height:88vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px}
+.modal h2{margin:0 0 10px;font:600 28px/1.15 var(--font);letter-spacing:-.03em}
+.modal h3{margin:20px 0 6px;font-size:16px}
+.modal p,.modal li{font-size:14.5px;color:var(--ink2)}
+.modal pre{font:12px/1.5 ui-monospace,Consolas,monospace;background:var(--raise);border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.modal .x{position:absolute;top:14px;right:14px}
+.callout{padding:12px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:14px}
+
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.ins{max-height:none;overflow:visible}.frow{grid-template-columns:1fr 1fr}}
+@media(max-width:860px){
+ :root{--bar:62px;--gutter:16px}
+ #flowNav{gap:10px}.brand{font-size:25px}.brand small{display:none}
+ #flmenu{display:inline-flex;align-items:center;margin-left:auto}
+ #flowLinks{display:none;position:absolute;top:var(--bar);left:0;right:0;flex-direction:column;align-items:stretch;padding:10px var(--gutter) 16px;background:var(--page);border-bottom:1px solid var(--line2)}
+ #flowLinks.open{display:flex}
+ main{padding:12px 10px 0}.ws{padding:12px;border-radius:18px}
+ .tool{grid-template-columns:1fr 1fr}.tool .fld:nth-child(2){grid-column:1/-1;grid-row:2}
+ #mapwrap{height:60vh;min-height:360px}
+ .tl{grid-template-columns:1fr}.tl #tlSvg{grid-row:4}.tlt{text-align:left;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.tlt #now{margin:0 0 0 auto}
+ .frow{grid-template-columns:1fr}
+}
+@media(max-width:460px){.form{grid-template-columns:1fr 1fr}.form .w2{grid-column:1/-1}.kp{grid-template-columns:1fr 1fr}.big{font-size:52px}}
+</style>
+</head>
+<body id="flowTop">
+<header id="flowNav">
+  <a class="brand" href="./" aria-label="Dhiyavaru home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c2.5-2.4 4.5-2.4 7 0s4.5 2.4 7 0 4.2-2.2 6-1"/><path d="M2 20.5c2.5-2.4 4.5-2.4 7 0s4.5 2.4 7 0 4.2-2.2 6-1"/><path d="M8 9.5V2.5M5.5 5 8 2.5 10.5 5M16 2.5v7M13.5 7 16 9.5 18.5 7"/></svg><span>dhiyavaru<small>dhiyavaru &amp; oivaru · tides and currents</small></span></a>
+  <nav id="flowLinks" aria-label="Main navigation">
+    <a href="#tides" data-go="loc" aria-current="page">Tides</a>
+    <a href="#drift" data-go="trk">Drift</a>
+    <a href="#plume" data-go="plm">Plume</a>
+    <a href="#gauges" data-go="val">Checks</a>
+    <a href="https://zubba02.github.io/atholhu/">Atholhu</a>
+    <button type="button" id="aboutBtn">About</button>
+  </nav>
+  <button id="themeBtn" type="button" aria-label="Switch colour theme"><svg viewBox="0 0 24 24"><g class="flsun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g><path class="flmoon" d="M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z"/></svg></button>
+  <button id="flmenu" type="button" aria-controls="flowLinks" aria-expanded="false">Menu</button>
+</header>
+
+<main>
+<section class="ws" aria-label="Tide and current explorer">
+  <div class="tool">
+    <div class="fld"><label for="atoll">Atoll</label><select id="atoll"><option value="">All Maldives</option></select></div>
+    <div class="fld"><label for="when">Map time (Maldives time)</label>
+      <div class="stepper"><button type="button" id="stepB" aria-label="One hour earlier"><svg viewBox="0 0 9 14"><path d="M7.5 1 1.5 7l6 6"/></svg></button><input type="datetime-local" id="when"><button type="button" id="stepF" aria-label="One hour later"><svg viewBox="0 0 9 14"><path d="m1.5 1 6 6-6 6"/></svg></button></div></div>
+    <div class="seg" role="group" aria-label="Map shows"><button type="button" data-layer="level" aria-pressed="true">Level</button><button type="button" data-layer="speed" aria-pressed="false">Current</button></div>
+  </div>
+  <div class="meta"><span id="note">Prototype: placeholder tides and currents until the Thetis model run is analysed.</span><span class="chip">Experimental</span></div>
+
+  <div class="grid">
+    <div class="card mapcard">
+      <div class="mbar">
+        <label class="pill"><svg class="wv" viewBox="0 0 16 16"><path d="M1 6q3.5-3 7 0t7 0M1 11q3.5-3 7 0t7 0"/></svg><span class="vh">Map layer</span><select id="layer"><option value="level">Water level</option><option value="speed">Current speed</option></select></label>
+        <span class="sp"></span>
+        <button class="ibtn" id="zin" type="button" aria-label="Zoom in">+</button>
+        <button class="ibtn" id="zout" type="button" aria-label="Zoom out">&minus;</button>
+        <button class="ibtn" id="zall" type="button" aria-label="Show all atolls"><svg viewBox="0 0 16 16"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg></button>
+      </div>
+      <div id="mapwrap"><canvas id="map" aria-label="Map of tides and currents"></canvas><div id="hint">Click the map to set the release point</div></div>
+      <div class="legend">
+        <b id="scaleT">Water level (m)</b><span class="u" id="scaleU">relative to mean sea level</span>
+        <canvas id="scaleC" width="180" height="10"></canvas>
+        <div class="ticks"><span id="s0"></span><span id="sMid">0</span><span id="s1"></span></div>
+      </div>
+    </div>
+
+    <aside class="card ins" aria-label="Location insights">
+      <div class="eyebrow">Location insights</div>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-t="loc" aria-selected="true">Tide</button>
+        <button role="tab" data-t="trk" aria-selected="false">Drift</button>
+        <button role="tab" data-t="plm" aria-selected="false">Plume</button>
+        <button role="tab" data-t="val" aria-selected="false">Gauges</button>
+      </div>
+
+      <div class="pane" id="p-loc">
+        <input class="place" id="search" list="places" placeholder="Search an island or place" autocomplete="off" aria-label="Island or place"><datalist id="places"></datalist>
+        <h2 id="locName">Malé</h2>
+        <div class="sm" id="locMeta">Click anywhere on the map, or search for an island.</div>
+        <div class="now">
+          <div><div class="big"><span id="nowLev">+0.00</span><small>m</small></div>
+            <div class="cap"><span id="nowWhen"></span><b id="nowTrend"></b></div></div>
+          <div class="compass"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="36"/><text x="50" y="9" text-anchor="middle">N</text><text x="96" y="53" text-anchor="middle">E</text><text x="50" y="98" text-anchor="middle">S</text><text x="4" y="53" text-anchor="middle">W</text><g id="nowArrow"><path d="M50 78V26" stroke="var(--sea)" stroke-width="2.6" stroke-linecap="round"/><path d="M42 33l8-11 8 11z" fill="var(--sea)"/></g></svg><span id="nowCur">0.00</span> m/s<br><span id="nowDir"></span></div>
+        </div>
+        <div class="mets" id="kpis"></div>
+        <h3>Through the days <span>water level, m</span></h3>
+        <div class="chart"><svg id="chLevel" role="img" aria-label="Water level chart"></svg></div>
+        <h3>Oivaru <span>current speed, m/s</span></h3>
+        <div class="chart"><svg id="chFlow" role="img" aria-label="Current speed chart"></svg></div>
+        <div class="row">
+          <div class="fld"><label for="start">From</label><input type="date" id="start"></div>
+          <div class="fld"><label for="days">Days</label><input type="number" id="days" min="1" max="62" value="3"></div>
+        </div>
+        <div class="btns"><button class="btn" id="copyLink" type="button">Copy link to this point</button><button class="btn" id="csv" type="button">Copy table (CSV)</button></div>
+        <h3>High and low water</h3>
+        <div class="tblw"><table class="tbl"><thead><tr><th>Day</th><th>Time</th><th>Tide</th><th>Height</th></tr></thead><tbody id="tHL"></tbody></table></div>
+        <h3>Slack water and strongest flow</h3>
+        <div class="tblw"><table class="tbl"><thead><tr><th>Day</th><th>Time</th><th>Event</th><th>Speed</th><th>Towards</th></tr></thead><tbody id="tFlow"></tbody></table></div>
+        <p class="note">Heights are relative to mean sea level and currents are depth-averaged. Times are Maldives time (UTC+5). Experimental model output, not for navigation.</p>
+      </div>
+
+      <div class="pane" id="p-trk" hidden>
+        <h2 style="margin-top:0">Where will it drift?</h2>
+        <p class="sm">Release particles and follow them with the tidal current, wind drift and random spreading. White dots are particles, the yellow line is where the cloud as a whole has gone, and grey dots have reached a reef or shore.</p>
+        <div class="btns"><button class="btn" id="trkPick" type="button">Pick release point</button><span class="sm" id="trkAt" style="align-self:center">At the selected place</span></div>
+        <div class="form">
+          <div class="fld"><label for="trkN">Particles</label><input type="number" id="trkN" min="1" max="3000" value="300"></div>
+          <div class="fld"><label for="trkR">Spread (m)</label><input type="number" id="trkR" min="0" max="5000" value="200"></div>
+          <div class="fld"><label for="trkH">Hours</label><input type="number" id="trkH" min="1" max="240" value="24"></div>
+          <div class="fld w3"><label for="trkObj">Object</label><select id="trkObj"><option value="0.5">Person in water (0.5% of wind)</option><option value="3" selected>Life raft or boat (3%)</option><option value="2">Floating debris (2%)</option><option value="3.5">Oil slick (3.5%)</option><option value="0">Water parcel (no wind)</option></select></div>
+          <div class="fld"><label for="trkW">Wind (m/s)</label><input type="number" id="trkW" min="0" max="40" step="0.5" value="5"></div>
+          <div class="fld w2"><label for="trkWd">Wind from (degrees)</label><input type="number" id="trkWd" min="0" max="360" value="270"></div>
+          <div class="fld"><label for="trkB">Extra current</label><input type="number" id="trkB" min="0" max="3" step="0.05" value="0"></div>
+          <div class="fld"><label for="trkBd">Towards (°)</label><input type="number" id="trkBd" min="0" max="360" value="90"></div>
+          <div class="fld"><label for="trkK">Spreading K</label><input type="number" id="trkK" min="0" max="200" value="5"></div>
+        </div>
+        <div class="btns"><button class="btn primary" id="trkRun" type="button">Release</button><button class="btn" id="trkClear" type="button">Clear</button></div>
+        <p class="live" id="trkLive" aria-live="polite"></p>
+        <div class="kp" id="trkStats"></div>
+        <p class="note">Wind drift is a share of the wind speed for the chosen object. The extra current (m/s) stands in for monsoon flows, which the tide model does not include. Spreading K is in m²/s. Indicative only, not for search and rescue.</p>
+      </div>
+
+      <div class="pane" id="p-plm" hidden>
+        <h2 style="margin-top:0">Where does it spread?</h2>
+        <p class="sm">A continuous release, such as sediment from dredging, an outfall or a spill, carried by the tide and spread by mixing. Colours show relative concentration.</p>
+        <div class="btns"><button class="btn" id="plmPick" type="button">Pick source</button><span class="sm" id="plmAt" style="align-self:center">At the selected place</span></div>
+        <div class="form">
+          <div class="fld"><label for="plmRel">Release (h)</label><input type="number" id="plmRel" min="1" max="240" value="12"></div>
+          <div class="fld"><label for="plmH">Follow (h)</label><input type="number" id="plmH" min="1" max="336" value="36"></div>
+          <div class="fld"><label for="plmRate">Parcels/h</label><input type="number" id="plmRate" min="10" max="2000" value="250"></div>
+          <div class="fld"><label for="plmK">Spreading K</label><input type="number" id="plmK" min="0" max="200" value="10"></div>
+          <div class="fld w2"><label for="plmDecay">Settling (% per hour)</label><input type="number" id="plmDecay" min="0" max="50" value="2"></div>
+          <div class="fld"><label for="plmW">Wind (m/s)</label><input type="number" id="plmW" min="0" max="40" step="0.5" value="0"></div>
+          <div class="fld w2"><label for="plmWd">Wind from (degrees)</label><input type="number" id="plmWd" min="0" max="360" value="270"></div>
+        </div>
+        <div class="btns"><button class="btn primary" id="plmRun" type="button">Start plume</button><button class="btn" id="plmClear" type="button">Clear</button></div>
+        <p class="live" id="plmLive" aria-live="polite"></p>
+        <div class="kp" id="plmStats"></div>
+        <p class="note">Settling removes a share of the parcels each hour, a simple stand-in for sediment falling out or oil weathering.</p>
+      </div>
+
+      <div class="pane" id="p-val" hidden>
+        <h2 style="margin-top:0">Model against the tide gauges</h2>
+        <p class="sm">The three Maldives tide gauges. Load hourly gauge data as CSV (time in UTC, level in metres), for example from UHSLC, and the page works out the errors.</p>
+        <div id="gauges"></div>
+        <h3>Model and gauge</h3>
+        <div class="chart"><svg id="chVal" role="img" aria-label="Model and gauge comparison"></svg></div>
+        <p class="note" id="valNote">Pick a gauge, then load its file or try sample observations.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="card tl">
+    <div class="eyebrow">Tide timeline</div>
+    <div class="tlc">
+      <button class="arr" id="tlB" type="button" aria-label="Three hours earlier"><svg viewBox="0 0 9 14"><path d="M7.5 1 1.5 7l6 6"/></svg></button>
+      <button id="play" type="button" aria-label="Play"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg></button>
+      <button class="arr" id="tlF" type="button" aria-label="Three hours later"><svg viewBox="0 0 9 14"><path d="m1.5 1 6 6-6 6"/></svg></button>
+      <select id="speed" aria-label="Play speed"><option value="1">1 h/s</option><option value="3" selected>3 h/s</option><option value="8">8 h/s</option></select>
+    </div>
+    <svg id="tlSvg" role="img" aria-label="Tide over two days at the selected place; click to set the time"></svg>
+    <div class="tlt"><div id="clock">--:--</div><div id="clockD"></div><button class="btn" id="now" type="button">Jump to now</button></div>
+  </div>
+</section>
+</main>
+
+<nav class="more" aria-label="More">
+  <a href="https://zubba02.github.io/raalhu-web/forecast.html">Wave forecast in Raalhu →</a>
+  <a href="#gauges" data-go="val">Tide gauge checks →</a>
+  <a href="https://zubba02.github.io/atholhu/">Find your island in Atholhu →</a>
+</nav>
+
+<footer>
+  <div class="frow">
+    <div><a class="brand" href="./" style="font-size:30px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c2.5-2.4 4.5-2.4 7 0s4.5 2.4 7 0 4.2-2.2 6-1"/><path d="M2 20.5c2.5-2.4 4.5-2.4 7 0s4.5 2.4 7 0 4.2-2.2 6-1"/><path d="M8 9.5V2.5M5.5 5 8 2.5 10.5 5M16 2.5v7M13.5 7 16 9.5 18.5 7"/></svg>dhiyavaru</a>
+      <p>Tides and tidal currents of the Maldives</p><p>Research use only. Do not use for navigation or safety decisions.</p></div>
+    <div><b>Explore</b><a href="#tides" data-go="loc">Tides</a><a href="#drift" data-go="trk">Drift</a><a href="#plume" data-go="plm">Plume</a><a href="https://zubba02.github.io/atholhu/">Atholhu</a></div>
+    <div><b>Research</b><a href="#gauges" data-go="val">Tide gauge check</a><a href="#" data-about>About</a><a href="https://zubba02.github.io/raalhu-web/">Raalhu waves</a></div>
+    <div><b>Official warnings</b><a href="https://www.meteorology.gov.mv/">Maldives Meteorological Service ↗</a><a href="https://ndma.gov.mv/">NDMA ↗</a></div>
+  </div>
+  <div class="fend">
+    <span class="sm">Research Development Office, The Maldives National University · shuaib.rasheed@mnu.edu.mv</span>
+    <div class="logos"><a href="https://mnu.edu.mv/" aria-label="The Maldives National University"><img src="img/mnu.png" alt="The Maldives National University"></a><a href="https://www.imperial.ac.uk/" aria-label="Imperial College London"><img src="img/imperial-web.png" alt="Imperial College London" style="height:20px"></a></div>
+    <a href="#flowTop">Back to top ↑</a>
+  </div>
+</footer>
+
+<div class="modal" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
+  <div class="box">
+    <button class="ibtn x" type="button" aria-label="Close">✕</button>
+    <h2 id="aboutT">About dhiyavaru</h2>
+    <p>Tides (dhiyavaru) and tidal currents (oivaru) for the whole Maldives, from a 2D model built with <b>Thetis</b> (Imperial College London) and driven at the open ocean by the <b>TPXO7 atlas</b>. The mesh follows the reef rims and kandus at about 600 m, with island outlines from a detailed coastline. Thirty days of hourly model output are split into tidal constituents (M2, S2, N2, K1, O1, Q1 and more), so the page can predict any date, including the 18.6-year nodal cycle.</p>
+    <div class="callout">This prototype still uses placeholder constituents with realistic sizes and patterns. Accuracy figures will appear here after comparison with the tide gauges.</div>
+    <h3>Open it from another tool</h3>
+    <p>Link to a place with <code>?lat=&amp;lon=&amp;island=</code>, as the atholhu. tools do, or embed it and send it a place.</p>
+    <pre id="api">https://zubba02.github.io/dhiyavaru-web/?lat=1.834&amp;lon=73.502&amp;island=Fonadhoo&amp;days=3
+
+// embedded in an iframe:
+frame.contentWindow.postMessage({type: "tide-select", lat: 1.834, lon: 73.502, name: "Fonadhoo"}, "*");
+// the page replies with {type: "tide-summary", name, nextHigh, nextLow, rangeToday}</pre>
+    <div class="btns"><button class="btn" id="copyApi" type="button">Copy</button></div>
+    <h3>Limits</h3>
+    <ul><li>Tide only: no wind-driven, wave-driven or monsoon currents in the model itself.</li><li>Currents are depth-averaged.</li><li>Not for navigation or search and rescue. For official warnings follow the Maldives Meteorological Service and NDMA.</li></ul>
+    <p class="sm">Shuaib Rasheed, Research Development Office, The Maldives National University. Part of <a href="https://zubba02.github.io/atholhu/">atholhu.</a></p>
+  </div>
+</div>
+
+<script src="tide_data.js"></script>
+<script src="tidecore.js"></script>
+<script src="dhiyavaru.js"></script>
+</body>
+</html>
