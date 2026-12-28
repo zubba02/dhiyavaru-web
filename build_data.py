@@ -152,6 +152,8 @@ atolls = [[ANAME[k], round(o0, 3), round(o1, 3), round(a0, 3), round(a1, 3)] for
 # ------------------------------------------------------------------ gauges + validation (validate_gauges.py output)
 gauges = [["Malé (Hulhulé)", 73.527, 4.190], ["Gan (Addu)", 73.153, -0.690], ["Hanimaadhoo", 73.167, 6.767]]
 VAL = json.load(open(os.path.join(OUT, "gauge_validation.json"))) if os.path.exists(os.path.join(OUT, "gauge_validation.json")) else None
+# seasonal mean sea level (monthly climatology 2005-2024, detrended) and a month of real readings, from the UHSLC gauge files
+EXTRA = json.load(open(os.path.join(OUT, "gauge_extra.json"))) if os.path.exists(os.path.join(OUT, "gauge_extra.json")) else {}
 
 # ------------------------------------------------------------------ write
 os.makedirs(os.path.join(OUT, "tiles"), exist_ok=True)
@@ -170,7 +172,7 @@ for code, (a0, a1, o0, o1) in A["box"].items():
 data = {"placeholder": False, "created": "2026-12-28",
         "model": {"name": "Thetis 2D, 600 m mesh, TPXO7 boundary", "analysed": "30 days from 2027-01-06", "constituents": CONS, "inferred": ["K2", "P1"]},
         "grids": [nat], "tiles": tiles, "islands": [np.round(np.asarray(p.exterior.coords), 5).tolist() for p in islands],
-        "reefs": reefs, "places": places, "atolls": atolls, "gauges": gauges, "validation": VAL}
+        "reefs": reefs, "places": places, "atolls": atolls, "gauges": gauges, "validation": VAL, "seasonal": EXTRA.get("seasonal"), "obs": EXTRA.get("obs")}
 txt = "window.TIDE_DATA=" + json.dumps(data, separators=(",", ":")) + ";\n"
 open(os.path.join(OUT, "tide_data.js"), "w").write(txt)
 print(f"tide_data.js: {len(txt)/1e6:.2f} MB, {len(places)} places, {len(islands)} island outlines, {len(reefs)} reef lines")

@@ -30,3 +30,6 @@ To list dhiyavaru in another tool's atholhu. menu, add this entry to the TOOLS l
 
 Shuaib Rasheed · part of atholhu.
 Not for navigation or search and rescue.
+
+## High water watch (hwatch.js)
+A shared card showing the next 48 hours of tide (this site) with wave height (raalhu), shading hours when high tide (top quarter of the range) meets waves near their two-day peak (at least 0.8 m). Used in dhiyavaru's Tide tab, raalhu's forecast point panel (loaded from https://zubba02.github.io/dhiyavaru-web/hwatch.js) and the atholhu hub. `HWatch.render(el, {name, lat, lon, times?, hs?, base?})`. Indicative screening only, not a warning.

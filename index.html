@@ -306,6 +306,7 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
         <h3>Slack water and strongest flow</h3>
         <div class="tblw"><table class="tbl"><thead><tr><th>Day</th><th>Time</th><th>Event</th><th>Speed</th><th>Towards</th></tr></thead><tbody id="tFlow"></tbody></table></div>
         <p class="note">Heights are relative to mean sea level and currents are depth-averaged. Times are Maldives time (UTC+5). Experimental model output, not for navigation.</p>
+        <div id="hwDhv"></div>
       </div>
 
       <div class="pane" id="p-trk" hidden>
@@ -350,7 +351,7 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
 
       <div class="pane" id="p-val" hidden>
         <h2 style="margin-top:0">Model against the tide gauges</h2>
-        <p class="sm">The Maldives has three long-running tide gauges. Each chart puts the model's tide (orange) on top of the tide worked out from the gauge's own records (grey, UHSLC), over a whole spring-neap cycle and close up. Where you cannot see the grey line, the two agree.</p>
+        <p class="sm">The Maldives has three long-running tide gauges. Each chart puts the model's tide (orange) on top of a full month of real hourly readings from the gauge (grey, UHSLC, November 2024), and then close up. The readings include wind, waves and weather, which no tide model has, so small wiggles are expected; the rise and fall should line up.</p>
         <div id="gcharts"></div>
         <h3>Check it with your own readings</h3>
         <p class="sm">Pick a gauge and load an hourly file: a UHSLC CSV, or time and level in metres.</p>
@@ -414,7 +415,7 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
     <button class="ibtn x" type="button" aria-label="Close">✕</button>
     <h2 id="aboutT">About dhiyavaru</h2>
     <p>Tides (dhiyavaru) and tidal currents (oivaru) for the whole Maldives, from a 2D model built with <b>Thetis</b> (Imperial College London) and driven at the open ocean by the <b>TPXO7 atlas</b>. The mesh follows the reef rims and kandus at about 600 m, with island outlines from a detailed coastline. Thirty days of hourly model output are split into tidal constituents (M2, S2, N2, K1, O1, Q1 and M4; P1 and K2 are inferred from K1 and S2), so the page can predict any date, including the 18.6-year nodal cycle. Inside the atolls the page uses a 550 m detail grid, loaded when you zoom in or pick a place there.</p>
-    <div class="callout">Checked against the three Maldives tide gauges (UHSLC): the main tide (M2) is within 5% in height and 4° in timing (about 8 minutes) at Malé, Gan and Hanimaadhoo, and all tides together are within 1.5 to 2.3 cm. Over a month the model follows the gauges about as closely as the gauges' own tidal analysis does. The once-a-day tides (K1, O1) run about 10% low.</div>
+    <div class="callout">Checked against the three Maldives tide gauges (UHSLC): the main tide (M2) is within 5% in height and 4° in timing (about 8 minutes) at Malé, Gan and Hanimaadhoo, and all tides together are within 1.5 to 2.3 cm. Over a month the model follows the gauges about as closely as the gauges' own tidal analysis does. The once-a-day tides (K1, O1) run about 10% low.<br><br>Predictions also include the seasonal rise and fall of mean sea level, 3 to 7 cm depending on the atoll, worked out from 20 years (2005–2024) of readings at the three gauges and blended by latitude. Heights are relative to the 2005–2024 mean; sea level there has been rising by about 3 to 5 mm a year.</div>
     <h3>How it is made</h3>
     <p>The bathymetry, the mesh and the tidal model follow the method in our paper, which built the first high-resolution bathymetry of the whole Maldives and showed it can model tides across the archipelago:</p>
     <p>Rasheed, S., Warder, S. C., Plancherel, Y. and Piggott, M. D. (2021). An improved gridded bathymetric data set and tidal model for the Maldives archipelago. <i>Earth and Space Science</i>, 8, e2020EA001207. <a href="https://doi.org/10.1029/2020EA001207">doi:10.1029/2020EA001207</a></p>
@@ -435,6 +436,7 @@ frame.contentWindow.postMessage({type: "tide-select", lat: 1.834, lon: 73.502, n
 
 <script src="tide_data.js"></script>
 <script src="tidecore.js"></script>
+<script src="hwatch.js"></script>
 <script src="dhiyavaru.js"></script>
 </body>
 </html>

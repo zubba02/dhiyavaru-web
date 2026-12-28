@@ -59,5 +59,16 @@
     return out;
   }
 
-  root.TideCore = { SPEED, astro, vfu, series };
+  // seasonal change in mean sea level (m) at time t and latitude lat, from S = [{lat, clim_cm:[12 monthly values]}, ...]
+  function seasonal(tMs, lat, S) {
+    if (!S || !S.length) return 0;
+    const d = new Date(tMs), y0 = Date.UTC(d.getUTCFullYear(), 0, 1), yl = Date.UTC(d.getUTCFullYear() + 1, 0, 1) - y0;
+    const m = (tMs - y0) / yl * 12 - 0.5, i0 = Math.floor(m), f = m - i0;          // month centres
+    const at = st => { const c = st.clim_cm, a = c[(i0 % 12 + 12) % 12], b = c[((i0 + 1) % 12 + 12) % 12]; return (a + (b - a) * (0.5 - 0.5 * Math.cos(Math.PI * f))) / 100; };
+    const L = S.slice().sort((p, q) => p.lat - q.lat);
+    if (lat <= L[0].lat) return at(L[0]); if (lat >= L[L.length - 1].lat) return at(L[L.length - 1]);
+    for (let k = 0; k < L.length - 1; k++) if (lat <= L[k + 1].lat) { const w = (lat - L[k].lat) / (L[k + 1].lat - L[k].lat); return at(L[k]) * (1 - w) + at(L[k + 1]) * w; }
+    return 0;
+  }
+  root.TideCore = { SPEED, astro, vfu, series, seasonal };
 })(typeof window !== "undefined" ? window : globalThis);

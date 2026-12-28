@@ -1,6 +1,8 @@
 
 {
 const DATA = window.TIDE_DATA, TC = window.TideCore;
+const seas = (t, lat) => TC.seasonal ? TC.seasonal(t, lat, DATA.seasonal) : 0;
+const levelAt = (pc, times, lat) => { const h = TC.series(pc.cons, pc.ea, pc.ep, times); for (let i = 0; i < h.length; i++) h[i] += seas(times[i], lat); return h; };
 const $ = id => document.getElementById(id);
 const D2R = Math.PI / 180, MVT = 5 * 3600e3, HOUR = 3600e3;
 const css = getComputedStyle(document.documentElement);
@@ -266,7 +268,7 @@ function drawTL() {               // two days of tide at the selected place, wit
   const svg = $("tlSvg"), s = state.sel; if (!svg || !s) return;
   const w = svg.clientWidth || 600, h = svg.clientHeight || 64, t0 = tlWindow(), n = 97;
   if (drawTL.key !== s.name + t0 + w) {
-    const ts = Array.from({ length: n }, (_, i) => t0 + i * 1800e3), z = TC.series(s.pc.cons, s.pc.ea, s.pc.ep, ts);
+    const ts = Array.from({ length: n }, (_, i) => t0 + i * 1800e3), z = levelAt(s.pc, ts, s.lat);
     const lo = Math.min(...z), hi = Math.max(...z), Y = v => h - 16 - (v - lo) / (hi - lo || 1) * (h - 26);
     let p = ""; z.forEach((v, i) => p += (i ? "L" : "M") + (i / (n - 1) * w).toFixed(1) + "," + Y(v).toFixed(1));
     let g = `<path d="${p}L${w},${h - 14}L0,${h - 14}Z" fill="var(--sea-soft)"/><path d="${p}" fill="none" stroke="var(--sea)" stroke-width="2"/>`;
@@ -282,7 +284,7 @@ function drawTL() {               // two days of tide at the selected place, wit
 }
 state.datum = "msl";
 function lowestTide(s) {             // lowest predicted tide over the next 365 days (hourly), a stand-in for chart datum
-  if (s.low == null) { const t0 = Math.floor(Date.now() / HOUR) * HOUR, ts = Array.from({ length: 366 * 24 }, (_, i) => t0 + i * HOUR); const h = TC.series(s.pc.cons, s.pc.ea, s.pc.ep, ts); let m = Infinity; for (const v of h) if (v < m) m = v; s.low = m; }
+  if (s.low == null) { const t0 = Math.floor(Date.now() / HOUR) * HOUR, ts = Array.from({ length: 366 * 24 }, (_, i) => t0 + i * HOUR); const h = levelAt(s.pc, ts, s.lat); let m = Infinity; for (const v of h) if (v < m) m = v; s.low = m; }
   return s.low;
 }
 const datumOff = s => state.datum === "low" ? -lowestTide(s) : 0;
@@ -291,7 +293,7 @@ const fmtH = z => state.datum === "low" ? z.toFixed(2) : (z >= 0 ? "+" : "−") 
 function updateNow() {           // the big "right now" number for the selected place, at the map time
   const s = state.sel; if (!s || !$("nowLev")) return;
   const pc = s.pc, t0 = state.t, ts = [t0 - 600e3, t0, t0 + 600e3];
-  const off = datumOff(s), h = TC.series(pc.cons, pc.ea, pc.ep, ts).map(x => x + off), u = TC.series(pc.cons, pc.ua, pc.up, [t0])[0], v = TC.series(pc.cons, pc.va, pc.vp, [t0])[0];
+  const off = datumOff(s), h = levelAt(pc, ts, s.lat).map(x => x + off), u = TC.series(pc.cons, pc.ua, pc.up, [t0])[0], v = TC.series(pc.cons, pc.va, pc.vp, [t0])[0];
   const sp = Math.hypot(u, v), dir = (Math.atan2(u, v) / D2R + 360) % 360, rising = h[2] > h[0];
   $("nowLev").textContent = fmtH(h[1]);
   $("nowWhen").textContent = "Tide at " + fmtT(t0) + ", " + fmtD(t0);
@@ -387,11 +389,12 @@ function select(lo, la, name, refresh) {
 }
 function updateLocation() {
   const s = state.sel; if (!s) return;
+  if (window.HWatch) HWatch.render($("hwDhv"), { name: (s.name || "this spot").replace(/^Near /, ""), lat: s.lat, lon: s.lon, base: "https://zubba02.github.io" });
   const sd = $("start").value ? Date.parse($("start").value + "T00:00:00Z") - MVT : state.t;
   const days = Math.max(1, Math.min(62, +$("days").value || 3));
   const n = Math.round(days * 144) + 1, times = Array.from({ length: n }, (_, i) => sd + i * 600e3);
   const pc = s.pc;
-  const off = datumOff(s), h = TC.series(pc.cons, pc.ea, pc.ep, times).map(x => x + off), u = TC.series(pc.cons, pc.ua, pc.up, times), v = TC.series(pc.cons, pc.va, pc.vp, times);
+  const off = datumOff(s), h = levelAt(pc, times, s.lat).map(x => x + off), u = TC.series(pc.cons, pc.ua, pc.up, times), v = TC.series(pc.cons, pc.va, pc.vp, times);
   const sp = h.map((_, i) => Math.hypot(u[i], v[i]));
   // highs and lows
   const hl = [];
@@ -626,12 +629,24 @@ function gaugeCharts() {             // model and gauge, a whole spring-neap cyc
       <div class="badges"><div><b>${Math.round(Math.abs(m2.Am / m2.Ag - 1) * 100)}%</b><span>main tide height difference</span></div><div><b>${Math.abs(mins)} min</b><span>${mins > 0 ? "later" : mins < 0 ? "earlier" : "difference"} in timing</span></div><div><b>${v.rss_cm.toFixed(1)} cm</b><span>all tides combined</span></div></div>
       <div class="chart"><svg id="gc30_${i}" role="img" aria-label="Model and gauge over 30 days at ${esc(n)}"></svg></div>
       <div class="chart" style="margin-top:8px"><svg id="gc3_${i}" class="short3" role="img" aria-label="Model and gauge over 3 days at ${esc(n)}"></svg></div>
+      <p class="note" id="gcr_${i}"></p>
       <details><summary>Tide by tide</summary>${vtable(i)}</details></div>`; }).join("");
   DATA.gauges.forEach(([n, lo, la], i) => {
     const pc = pointCons(lo, la); if (!pc || !$("gc30_" + i)) return;
-    const g30 = gaugeTide(i, T30), m30 = TC.series(pc.cons, pc.ea, pc.ep, T30), g3 = gaugeTide(i, T3), m3 = TC.series(pc.cons, pc.ea, pc.ep, T3);
-    chart($("gc30_" + i), T30, [[g30, "var(--ink3)"], [m30, "var(--coral)"]], [], "30 days: gauge grey, model orange (m)");
-    chart($("gc3_" + i), T3, [[g3, "var(--ink3)"], [m3, "var(--coral)"]], [], "The next 3 days, close up");
+    const O = DATA.obs && DATA.obs.find(o => o.name === n);
+    const dm = a => { let s = 0, k = 0; for (const v of a) if (v != null && isFinite(v)) { s += v; k++; } const m = k ? s / k : 0; return Array.from(a, v => v == null ? NaN : v - m); };
+    if (O) {          // real hourly readings from the gauge, with the model for the same hours (both relative to their monthly mean)
+      const t0 = Date.parse(O.t0), TO = O.z.map((_, k) => t0 + k * O.dt_h * HOUR), T3o = TO.slice(9 * 24, 12 * 24 + 1);
+      const mo = dm(levelAt(pc, TO, la)), ob = dm(O.z);
+      chart($("gc30_" + i), TO, [[ob, "var(--ink3)"], [mo, "var(--coral)"]], [], "Gauge readings Nov 2024 (grey), model (orange)");
+      chart($("gc3_" + i), T3o, [[ob.slice(9 * 24, 12 * 24 + 1), "var(--ink3)"], [mo.slice(9 * 24, 12 * 24 + 1), "var(--coral)"]], [], "Close up: 10 to 12 November 2024");
+      let se = 0, k = 0; for (let q = 0; q < ob.length; q++) if (isFinite(ob[q])) { se += (ob[q] - mo[q]) ** 2; k++; }
+      const rm = $("gcr_" + i); if (rm) rm.textContent = `Over November 2024 the model is within ${(Math.sqrt(se / k) * 100).toFixed(1)} cm (RMS) of the readings, which include weather and surges the tide model leaves out.`;
+    } else {
+      const g30 = gaugeTide(i, T30), m30 = TC.series(pc.cons, pc.ea, pc.ep, T30), g3 = gaugeTide(i, T3), m3 = TC.series(pc.cons, pc.ea, pc.ep, T3);
+      chart($("gc30_" + i), T30, [[g30, "var(--ink3)"], [m30, "var(--coral)"]], [], "30 days: gauge grey, model orange (m)");
+      chart($("gc3_" + i), T3, [[g3, "var(--ink3)"], [m3, "var(--coral)"]], [], "The next 3 days, close up");
+    }
   });
 }
 function gaugeCons(i) { const [, lo, la] = DATA.gauges[i]; return pointCons(lo, la); }

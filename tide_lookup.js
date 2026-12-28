@@ -96,7 +96,7 @@ function pointCons(lo, la) {
     t = t == null ? Date.now() : t;
     const pc = pointCons(lon, lat); if (!pc) return null;
     const times = Array.from({ length: 2 * 144 + 1 }, (_, i) => t + (i - 1) * 600e3);   // 10-min steps over 48 h
-    const h = TC.series(pc.cons, pc.ea, pc.ep, times), U = TC.series(pc.cons, pc.ua, pc.up, times), V = TC.series(pc.cons, pc.va, pc.vp, times), u = U[1], v = V[1];
+    const h = TC.series(pc.cons, pc.ea, pc.ep, times).map((x, i) => x + (TC.seasonal ? TC.seasonal(times[i], lat, DATA.seasonal) : 0)), U = TC.series(pc.cons, pc.ua, pc.up, times), V = TC.series(pc.cons, pc.va, pc.vp, times), u = U[1], v = V[1];
     const sp = U.map((x, i) => Math.hypot(x, V[i])), slack = [], peak = [];
     for (let i = 2; i < sp.length - 1; i++) { if (sp[i] < sp[i - 1] && sp[i] <= sp[i + 1]) slack.push({ time: times[i], speed: sp[i] }); if (sp[i] > sp[i - 1] && sp[i] >= sp[i + 1] && sp[i] > 0.05) peak.push({ time: times[i], speed: sp[i], towards: (Math.atan2(U[i], V[i]) / D2R + 360) % 360 }); }
     const ev = []; for (let i = 1; i < h.length - 1; i++) { if (h[i] > h[i - 1] && h[i] >= h[i + 1]) ev.push([times[i], 1, h[i]]); if (h[i] < h[i - 1] && h[i] <= h[i + 1]) ev.push([times[i], 0, h[i]]); }
