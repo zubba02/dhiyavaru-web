@@ -223,7 +223,7 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
       <div class="stepper"><button type="button" id="stepB" aria-label="One hour earlier"><svg viewBox="0 0 9 14"><path d="M7.5 1 1.5 7l6 6"/></svg></button><input type="datetime-local" id="when"><button type="button" id="stepF" aria-label="One hour later"><svg viewBox="0 0 9 14"><path d="m1.5 1 6 6-6 6"/></svg></button></div></div>
     <div class="seg" role="group" aria-label="Map shows"><button type="button" data-layer="level" aria-pressed="true">Level</button><button type="button" data-layer="speed" aria-pressed="false">Current</button></div>
   </div>
-  <div class="meta"><span id="note">Prototype: placeholder tides and currents until the Thetis model run is analysed.</span><span class="chip">Experimental</span></div>
+  <div class="meta"><span id="note">Thetis model of the whole Maldives, checked against three tide gauges.</span><span class="chip">Experimental</span></div>
 
   <div class="grid">
     <div class="card mapcard">
@@ -319,11 +319,11 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
 
       <div class="pane" id="p-val" hidden>
         <h2 style="margin-top:0">Model against the tide gauges</h2>
-        <p class="sm">The three Maldives tide gauges. Load hourly gauge data as CSV (time in UTC, level in metres), for example from UHSLC, and the page works out the errors.</p>
+        <p class="sm">The three Maldives tide gauges, with the model's tides next to the gauge's own. Press Compare to draw a month of both, or load an hourly gauge file (a UHSLC CSV, or time and level in metres) to compare with real readings.</p>
         <div id="gauges"></div>
         <h3>Model and gauge</h3>
         <div class="chart"><svg id="chVal" role="img" aria-label="Model and gauge comparison"></svg></div>
-        <p class="note" id="valNote">Pick a gauge, then load its file or try sample observations.</p>
+        <p class="note" id="valNote">Pick a gauge, then press Compare with the gauge or load its file.</p>
       </div>
     </aside>
   </div>
@@ -367,8 +367,8 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
   <div class="box">
     <button class="ibtn x" type="button" aria-label="Close">✕</button>
     <h2 id="aboutT">About dhiyavaru</h2>
-    <p>Tides (dhiyavaru) and tidal currents (oivaru) for the whole Maldives, from a 2D model built with <b>Thetis</b> (Imperial College London) and driven at the open ocean by the <b>TPXO7 atlas</b>. The mesh follows the reef rims and kandus at about 600 m, with island outlines from a detailed coastline. Thirty days of hourly model output are split into tidal constituents (M2, S2, N2, K1, O1, Q1 and more), so the page can predict any date, including the 18.6-year nodal cycle.</p>
-    <div class="callout">This prototype still uses placeholder constituents with realistic sizes and patterns. Accuracy figures will appear here after comparison with the tide gauges.</div>
+    <p>Tides (dhiyavaru) and tidal currents (oivaru) for the whole Maldives, from a 2D model built with <b>Thetis</b> (Imperial College London) and driven at the open ocean by the <b>TPXO7 atlas</b>. The mesh follows the reef rims and kandus at about 600 m, with island outlines from a detailed coastline. Thirty days of hourly model output are split into tidal constituents (M2, S2, N2, K1, O1, Q1 and M4; P1 and K2 are inferred from K1 and S2), so the page can predict any date, including the 18.6-year nodal cycle. Inside the atolls the page uses a 550 m detail grid, loaded when you zoom in or pick a place there.</p>
+    <div class="callout">Checked against the three Maldives tide gauges (UHSLC): the main tide (M2) is within 5% in height and 4° in timing (about 8 minutes) at Malé, Gan and Hanimaadhoo, and all tides together are within 1.5 to 2.3 cm. Over a month the model follows the gauges about as closely as the gauges' own tidal analysis does. The once-a-day tides (K1, O1) run about 10% low.</div>
     <h3>Open it from another tool</h3>
     <p>Link to a place with <code>?lat=&amp;lon=&amp;island=</code>, as the atholhu. tools do, or embed it and send it a place.</p>
     <pre id="api">https://zubba02.github.io/dhiyavaru-web/?lat=1.834&amp;lon=73.502&amp;island=Fonadhoo&amp;days=3

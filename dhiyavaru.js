@@ -12,7 +12,7 @@ const compass = d => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((d
 
 // ------------------------------------------------------------------ decode grids
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const grids = DATA.grids.map(g => {
+const decodeGrid = g => {
   const bits = b64(g.wet), n = g.nx * g.ny, idx = new Int32Array(n).fill(-1);
   let w = 0;
   const lin = [];
@@ -25,8 +25,27 @@ const grids = DATA.grids.map(g => {
     ep: rd("ep", ph), up: rd("up", ph), vp: rd("vp", ph),
     lon1: g.lon0 + (g.nx - 1) * g.d, lat1: g.lat0 + (g.ny - 1) * g.d,
     lev: new Float32Array(w), u: new Float32Array(w), v: new Float32Array(w), img: null };
-});
-const fine = grids.slice(1), coarse = grids[0];
+};
+const grids = DATA.grids.map(decodeGrid), fine = grids.slice(1), coarse = grids[0];
+// detail tiles (about 550 m, one per atoll), loaded only when needed; works from file:// too
+const TILES = DATA.tiles || [], tileReq = {};
+const inT = (t, lo, la, pad = 0) => lo >= t.lon0 - pad && lo <= t.lon1 + pad && la >= t.lat0 - pad && la <= t.lat1 + pad;
+function loadTile(t) {
+  if (tileReq[t.id]) return tileReq[t.id];
+  return tileReq[t.id] = new Promise((res, rej) => {
+    const s = document.createElement("script"); s.src = t.file; s.async = true;
+    s.onload = () => res(t); s.onerror = () => { delete tileReq[t.id]; rej(new Error("tile " + t.id)); };
+    document.head.appendChild(s);
+  });
+}
+window.TIDE_TILE = g => {
+  if (grids.some(x => x.name === g.name)) return;
+  const G = decodeGrid(g); grids.push(G); fine.push(G); fieldT = null;
+  if (typeof draw === "function") draw();
+  const s = state && state.sel;
+  if (s && inG(G, s.lon, s.lat)) select(s.lon, s.lat, s.name, true);
+};
+const tilesFor = (lo, la) => Promise.all(TILES.filter(t => inT(t, lo, la)).map(loadTile)).catch(() => null);
 const inG = (g, lo, la) => lo >= g.lon0 && lo <= g.lon1 && la >= g.lat0 && la <= g.lat1;
 function cellOf(g, lo, la) {
   const i = Math.round((lo - g.lon0) / g.d), j = Math.round((la - g.lat0) / g.d);
@@ -114,7 +133,7 @@ new MutationObserver(() => { readTheme(); drawScale(); draw(); if (state.sel) up
 // ------------------------------------------------------------------ colour maps
 const ramp = stops => t => { t = Math.max(0, Math.min(1, t)); const n = stops.length - 1, k = Math.min(n - 1, Math.floor(t * n)), f = t * n - k; return stops[k].map((c, i) => Math.round(c + (stops[k + 1][i] - c) * f)); };
 const CM = {};
-const RANGE = { level: [-0.8, 0.8], speed: [0, 1.0] };
+const RANGE = { level: [-0.6, 0.6], speed: [0, 0.6] };
 readTheme();
 
 // ------------------------------------------------------------------ map view
@@ -168,6 +187,10 @@ function draw() {
     if (x1 < 0 || x0 > W || y1 < 0 || y0 > H) continue;
     if (g !== coarse && view.k < 250) continue;     // fine tiles only when zoomed in
     cx.drawImage(gridImage(g, state.layer), x0, y0, x1 - x0, y1 - y0);
+  }
+  if (view.k >= 250) for (const t of TILES) if (!tileReq[t.id]) {
+    const x0 = px(t.lon0), x1 = px(t.lon1), y0 = py(t.lat1), y1 = py(t.lat0);
+    if (x1 > 0 && x0 < W && y1 > 0 && y0 < H) loadTile(t).catch(() => { });
   }
   // reefs and islands
   cx.lineWidth = 0.7; cx.strokeStyle = T.reef;
@@ -313,13 +336,14 @@ $("search").addEventListener("change", e => { const p = DATA.places.find(q => q[
 
 // ------------------------------------------------------------------ location panel
 let lastTable = "";
-function select(lo, la, name) {
+function select(lo, la, name, refresh) {
+  if (!refresh) tilesFor(lo, la);
   const pc = pointCons(lo, la);
   if (!pc) { $("locMeta").textContent = "No water data here. Pick a point in the sea or a lagoon."; return; }
   if (!name) { const near = DATA.places.map(p => [p, Math.hypot((p[1] - lo) * COS, p[2] - la) * 111]).sort((a, b) => a[1] - b[1])[0]; name = near && near[1] < 3 ? "Near " + near[0][0] : "Selected point"; }
   state.sel = { lon: lo, lat: la, name, pc };
   $("locName").textContent = name;
-  $("locMeta").textContent = `${la.toFixed(4)}° N, ${lo.toFixed(4)}° E · depth about ${Math.round(pc.depth)} m · ${pc.g === coarse ? "national grid" : pc.g.name + " detail grid"}`;
+  $("locMeta").textContent = `${la.toFixed(4)}° N, ${lo.toFixed(4)}° E · depth about ${Math.round(pc.depth)} m · ${pc.g === coarse ? "national grid (2.8 km)" : pc.g.name + " detail (550 m)"}`;
   for (const id of ["trkAt", "plmAt"]) if (!state[id === "trkAt" ? "relTrk" : "relPlm"]) $(id).textContent = "At " + name;
   updateLocation(); draw();
 }
@@ -500,6 +524,13 @@ for (const b of document.querySelectorAll(".tabs button")) b.onclick = () => {
 
 // ------------------------------------------------------------------ validation
 let gSel = 0, obs = null;
+const V = i => DATA.validation && DATA.validation.find(v => v.name === DATA.gauges[i][0]);
+function vtable(i) {            // gauge vs model harmonic constants (validate_gauges.py, UHSLC)
+  const v = V(i); if (!v) return "";
+  const r = v.rows.map(x => `<tr><td>${x.c}</td><td>${(x.Ag * 100).toFixed(1)}</td><td>${(x.Am * 100).toFixed(1)}</td><td>${x.dg > 0 ? "+" : ""}${x.dg.toFixed(1)}°</td></tr>`).join("");
+  return `<div class="tblw" style="margin-top:10px"><table class="tbl"><thead><tr><th>Tide</th><th>Gauge cm</th><th>Model cm</th><th>Phase diff</th></tr></thead><tbody>${r}</tbody></table></div>
+    <p class="note" style="margin-top:8px">UHSLC ${v.uhslc}, year ${v.year}. Combined difference ${v.rss_cm.toFixed(1)} cm. Over 30 days the model is within ${v.rms_model_cm.toFixed(1)} cm RMS of the gauge, against ${v.rms_gaugefit_cm.toFixed(1)} cm for the gauge's own tidal fit (the rest is weather and surges).</p>`;
+}
 function gaugeCons(i) { const [, lo, la] = DATA.gauges[i]; return pointCons(lo, la); }
 function renderGauges() {
   $("gauges").innerHTML = DATA.gauges.map(([n, lo, la], i) => {
@@ -507,17 +538,30 @@ function renderGauges() {
     return `<div class="gcard${i === gSel ? " on" : ""}"><div class="gh"><b>${esc(n)}</b><span>model M2 ${(m2 * 100).toFixed(0)} cm</span></div>
       <div class="acts"><button class="btn${i === gSel ? " primary" : ""}" data-g="${i}" data-a="pick">${i === gSel ? "Selected" : "Select"}</button>
       <label class="btn file">Load gauge CSV<input type="file" accept=".csv,.txt" data-g="${i}" data-a="file" class="vh"></label>
-      <button class="btn" data-g="${i}" data-a="sample">Sample observations</button></div></div>`;
+      ${V(i) ? `<button class="btn" data-g="${i}" data-a="sample">Compare with the gauge</button>` : `<button class="btn" data-g="${i}" data-a="sample">Sample observations</button>`}</div>${vtable(i)}</div>`;
   }).join("");
 }
 $("gauges").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; gSel = +b.dataset.g; if (b.dataset.a === "sample") sampleObs(); renderGauges(); compare(); });
 $("gauges").addEventListener("change", async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return; gSel = +e.target.dataset.g;
   const txt = await f.text(), rows = [];
+  if (/^\s*\d{4},\s*\d{1,2},\s*\d{1,2},\s*\d{1,2},\s*-?\d+/.test(txt)) {          // UHSLC hourly CSV: year, month, day, hour, mm
+    for (const line of txt.split(/\r?\n/)) { const c = line.split(",").map(Number); if (c.length < 5 || c[4] < -30000) continue; rows.push([Date.UTC(c[0], c[1] - 1, c[2], c[3]), c[4] / 1000]); }
+    const last = rows.length ? rows[rows.length - 1][0] : 0; const keep = rows.filter(r => r[0] > last - 30 * 86400e3);
+    obs = { name: f.name + " (last 30 days)", rows: keep, sample: false }; renderGauges(); compare(); return;
+  }
   for (const line of txt.split(/\r?\n/)) { const c = line.split(/[,;\t]/); if (c.length < 2) continue; const t = Date.parse(c[0].trim().replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(c[0].trim()) ? "" : "Z")), z = parseFloat(c[1]); if (!isNaN(t) && isFinite(z) && Math.abs(z) < 20) rows.push([t, z]); }
   obs = { name: f.name, rows, sample: false }; renderGauges(); compare();
 });
 function sampleObs() {
+  const v = V(gSel);
+  if (v) {            // the gauge's own tide, rebuilt from its UHSLC harmonic constants
+    const t0 = Math.floor(state.t / HOUR) * HOUR - 15 * 86400e3, times = Array.from({ length: 30 * 24 }, (_, i) => t0 + i * HOUR);
+    const R = v.rows.slice(), add = (c, src, r) => { const s = R.find(x => x.c === src); if (s && !R.some(x => x.c === c)) R.push({ c, Ag: s.Ag * r, gg: s.gg }); };
+    add("K2", "S2", 0.272); add("P1", "K1", 0.331);       // same inference as the model, so the two are compared like for like
+    const h = TC.series(R.map(x => x.c), R.map(x => x.Ag), R.map(x => x.gg), times);
+    obs = { name: `tide from gauge constants (UHSLC ${v.uhslc}, ${v.year})`, rows: times.map((t, i) => [t, h[i]]), sample: false }; return;
+  }
   const pc = gaugeCons(gSel), t0 = Math.floor(state.t / HOUR) * HOUR - 15 * 86400e3, times = Array.from({ length: 30 * 24 }, (_, i) => t0 + i * HOUR);
   const amp = pc.ea.map(a => a * 1.04), pha = pc.ep.map(g => g + 3);
   const h = TC.series(pc.cons, amp, pha, times);
@@ -577,7 +621,7 @@ addEventListener("keydown", e => { if (e.key === "Escape") $("about").hidden = t
 window.ATHOLHU_onDeepLink = () => { };      // this page reads ?lat=&lon=&island= itself
 
 // ------------------------------------------------------------------ start
-if (!DATA.placeholder) $("note").style.display = "none";
+if (!DATA.placeholder) $("note").textContent = "Thetis model of the whole Maldives, checked against the Malé, Gan and Hanimaadhoo tide gauges: main tide within 5% and 4 degrees.";
 state.t = Math.round(Date.now() / 600e3) * 600e3;
 const today = new Date(state.t + MVT).toISOString().slice(0, 10);
 $("start").value = today;
