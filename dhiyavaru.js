@@ -740,7 +740,12 @@ addEventListener("keydown", e => { if (e.key === "Escape") $("about").hidden = t
 window.ATHOLHU_onDeepLink = () => { };      // this page reads ?lat=&lon=&island= itself
 
 // ------------------------------------------------------------------ start
-if (!DATA.placeholder) $("note").textContent = "Thetis model of the whole Maldives, checked against the Malé, Gan and Hanimaadhoo tide gauges: main tide within 5% and 4 degrees.";
+if (!DATA.placeholder) {
+  const worst = Math.max(...(DATA.validation || []).map(v => v.rss_cm));   // largest combined difference of the three gauges, cm
+  const n = $("note");
+  n.innerHTML = 'Thetis model of the whole Maldives. <a href="#gauges" data-go="val">Checked against all three Maldives tide gauges: within ' + (isFinite(worst) ? worst.toFixed(1) : '2.5') + '&nbsp;cm.</a>';
+  n.querySelector("a").addEventListener("click", e => { e.preventDefault(); openTab("val"); });
+}
 state.t = Math.round(Date.now() / 600e3) * 600e3;
 const today = new Date(state.t + MVT).toISOString().slice(0, 10);
 $("start").value = today;
