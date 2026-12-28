@@ -86,7 +86,21 @@ function uvAt(lo, la) {           // bilinear in the finest grid with water here
   }
   return sw > 0 ? [su / sw, sv / sw] : null;
 }
-function isWet(lo, la) { const g = bestGrid(lo, la); return cellOf(g, lo, la) >= 0; }
+// island outlines (GADM): a coarse bucket index so particles can be tested against the real shorelines
+const ISL = DATA.islands.map(r => { let a = 180, b = -180, c = 90, d = -90; for (const [x, y] of r) { if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > d) d = y; } return { r, a, b, c, d }; });
+const IB = new Map(), IBK = (i, j) => i * 100000 + j, IBS = 0.05;
+for (const p of ISL) for (let i = Math.floor(p.a / IBS); i <= Math.floor(p.b / IBS); i++) for (let j = Math.floor(p.c / IBS); j <= Math.floor(p.d / IBS); j++) { const k = IBK(i, j); if (!IB.has(k)) IB.set(k, []); IB.get(k).push(p); }
+function onLand(lo, la) {
+  const L = IB.get(IBK(Math.floor(lo / IBS), Math.floor(la / IBS))); if (!L) return false;
+  for (const p of L) {
+    if (lo < p.a || lo > p.b || la < p.c || la > p.d) continue;
+    let ins = false; const r = p.r;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi) + xi) ins = !ins; }
+    if (ins) return true;
+  }
+  return false;
+}
+function isWet(lo, la) { const g = bestGrid(lo, la); return cellOf(g, lo, la) >= 0 && !onLand(lo, la); }
 
 // point constituents (nearest wet cell of the finest grid)
 function pointCons(lo, la) {
@@ -197,8 +211,6 @@ function draw() {
   cx.beginPath();
   for (const l of DATA.reefs) { cx.moveTo(px(l[0][0]), py(l[0][1])); for (let i = 1; i < l.length; i++) cx.lineTo(px(l[i][0]), py(l[i][1])); }
   cx.stroke();
-  cx.fillStyle = T.land; cx.strokeStyle = T.landEdge; cx.lineWidth = 0.6;
-  for (const p of DATA.islands) { cx.beginPath(); cx.moveTo(px(p[0][0]), py(p[0][1])); for (let i = 1; i < p.length; i++) cx.lineTo(px(p[i][0]), py(p[i][1])); cx.closePath(); cx.fill(); if (view.k > 400) cx.stroke(); }
   // current arrows when zoomed in
   if (view.k > 300) {
     cx.strokeStyle = state.layer === "speed" ? T.arrowSpeed : T.arrow; cx.lineWidth = 1.2;
@@ -232,6 +244,9 @@ function draw() {
       cx.lineWidth = 1.2; cx.strokeStyle = "#0f2326"; cx.stroke();
     }
   }
+  // islands on top of everything in the water
+  cx.fillStyle = T.land; cx.strokeStyle = T.landEdge; cx.lineWidth = 0.6;
+  for (const p of DATA.islands) { cx.beginPath(); cx.moveTo(px(p[0][0]), py(p[0][1])); for (let i = 1; i < p.length; i++) cx.lineTo(px(p[i][0]), py(p[i][1])); cx.closePath(); cx.fill(); if (view.k > 250) cx.stroke(); }
   // gauges, places, selection
   cx.font = "600 12px Manrope, Arial, sans-serif";
   for (const [n, lo, la] of DATA.gauges) { const x = px(lo), y = py(la); cx.fillStyle = T.accent; cx.strokeStyle = T.halo; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x, y - 7); cx.lineTo(x + 6, y + 5); cx.lineTo(x - 6, y + 5); cx.closePath(); cx.stroke(); cx.fill(); }
@@ -265,12 +280,20 @@ function drawTL() {               // two days of tide at the selected place, wit
   m += `<line x1="${x}" x2="${x}" y1="0" y2="${h - 14}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${x}" cy="${h - 14}" r="5" fill="var(--sea)"/>`;
   svg.innerHTML = drawTL.base + m;
 }
+state.datum = "msl";
+function lowestTide(s) {             // lowest predicted tide over the next 365 days (hourly), a stand-in for chart datum
+  if (s.low == null) { const t0 = Math.floor(Date.now() / HOUR) * HOUR, ts = Array.from({ length: 366 * 24 }, (_, i) => t0 + i * HOUR); const h = TC.series(s.pc.cons, s.pc.ea, s.pc.ep, ts); let m = Infinity; for (const v of h) if (v < m) m = v; s.low = m; }
+  return s.low;
+}
+const datumOff = s => state.datum === "low" ? -lowestTide(s) : 0;
+const datumWord = () => state.datum === "low" ? "above the lowest tide" : "relative to mean sea level";
+const fmtH = z => state.datum === "low" ? z.toFixed(2) : (z >= 0 ? "+" : "−") + Math.abs(z).toFixed(2);
 function updateNow() {           // the big "right now" number for the selected place, at the map time
   const s = state.sel; if (!s || !$("nowLev")) return;
   const pc = s.pc, t0 = state.t, ts = [t0 - 600e3, t0, t0 + 600e3];
-  const h = TC.series(pc.cons, pc.ea, pc.ep, ts), u = TC.series(pc.cons, pc.ua, pc.up, [t0])[0], v = TC.series(pc.cons, pc.va, pc.vp, [t0])[0];
+  const off = datumOff(s), h = TC.series(pc.cons, pc.ea, pc.ep, ts).map(x => x + off), u = TC.series(pc.cons, pc.ua, pc.up, [t0])[0], v = TC.series(pc.cons, pc.va, pc.vp, [t0])[0];
   const sp = Math.hypot(u, v), dir = (Math.atan2(u, v) / D2R + 360) % 360, rising = h[2] > h[0];
-  $("nowLev").textContent = (h[1] >= 0 ? "+" : "−") + Math.abs(h[1]).toFixed(2);
+  $("nowLev").textContent = fmtH(h[1]);
   $("nowWhen").textContent = "Tide at " + fmtT(t0) + ", " + fmtD(t0);
   $("nowTrend").textContent = rising ? "Rising, flood tide" : "Falling, ebb tide";
   $("nowCur").textContent = sp.toFixed(2); $("nowDir").textContent = sp < 0.03 ? "slack" : "towards " + compass(dir) + " " + Math.round(dir) + "°";
@@ -335,7 +358,7 @@ $("places").innerHTML = DATA.places.map(p => `<option value="${esc(p[0])}">`).jo
 $("search").addEventListener("change", e => { const p = DATA.places.find(q => q[0].toLowerCase() === e.target.value.trim().toLowerCase()); if (p) { select(p[1], p[2], p[0]); view.lon = p[1]; view.lat = p[2]; view.k = Math.max(view.k, 900); draw(); } });
 
 // ------------------------------------------------------------------ location panel
-let lastTable = "";
+let lastTable = "", last = null;
 function select(lo, la, name, refresh) {
   if (!refresh) tilesFor(lo, la);
   const pc = pointCons(lo, la);
@@ -353,7 +376,7 @@ function updateLocation() {
   const days = Math.max(1, Math.min(62, +$("days").value || 3));
   const n = Math.round(days * 144) + 1, times = Array.from({ length: n }, (_, i) => sd + i * 600e3);
   const pc = s.pc;
-  const h = TC.series(pc.cons, pc.ea, pc.ep, times), u = TC.series(pc.cons, pc.ua, pc.up, times), v = TC.series(pc.cons, pc.va, pc.vp, times);
+  const off = datumOff(s), h = TC.series(pc.cons, pc.ea, pc.ep, times).map(x => x + off), u = TC.series(pc.cons, pc.ua, pc.up, times), v = TC.series(pc.cons, pc.va, pc.vp, times);
   const sp = h.map((_, i) => Math.hypot(u[i], v[i]));
   // highs and lows
   const hl = [];
@@ -368,16 +391,18 @@ function updateLocation() {
   const next = hl.find(e => e[0] > state.t);
   const nH = hl.find(e => e[0] > state.t && e[1] === "High"), nL = hl.find(e => e[0] > state.t && e[1] === "Low");
   const card = (lab, val, unit, sub) => `<div><span>${esc(lab)}</span><b>${esc(val)}<small>${esc(unit)}</small></b><em>${esc(sub)}</em></div>`;
-  $("kpis").innerHTML = card("Next high", nH ? fmtT(nH[0]) : "–", "", nH ? `${fmtD(nH[0])} · ${nH[2] >= 0 ? "+" : ""}${nH[2].toFixed(2)} m` : "")
-    + card("Next low", nL ? fmtT(nL[0]) : "–", "", nL ? `${fmtD(nL[0])} · ${nL[2] >= 0 ? "+" : ""}${nL[2].toFixed(2)} m` : "")
+  $("kpis").innerHTML = card("Next high", nH ? fmtT(nH[0]) : "–", "", nH ? `${fmtD(nH[0])} · ${fmtH(nH[2])} m` : "")
+    + card("Next low", nL ? fmtT(nL[0]) : "–", "", nL ? `${fmtD(nL[0])} · ${fmtH(nL[2])} m` : "")
     + card("Largest range", maxR.toFixed(2), "m", `average ${avgR.toFixed(2)} m over ${days} day${days > 1 ? "s" : ""}`)
     + card("Strongest current", Math.max(...sp).toFixed(2), "m/s", "in this period");
   let prevDay = "";
-  $("tHL").innerHTML = hl.map(([t, k, z]) => { const d = fmtD(t), sh = d !== prevDay ? d : ""; prevDay = d; return `<tr><td>${esc(sh)}</td><td>${fmtT(t)}</td><td class="${k === "High" ? "hi" : ""}">${k}</td><td>${z >= 0 ? "+" : ""}${z.toFixed(2)} m</td></tr>`; }).join("");
+  $("tHL").innerHTML = hl.map(([t, k, z]) => { const d = fmtD(t), sh = d !== prevDay ? d : ""; prevDay = d; return `<tr><td>${esc(sh)}</td><td>${fmtT(t)}</td><td class="${k === "High" ? "hi" : ""}">${k}</td><td>${fmtH(z)} m</td></tr>`; }).join("");
   prevDay = "";
   $("tFlow").innerHTML = fl.map(([t, k, s, d]) => { const dd = fmtD(t), sh = dd !== prevDay ? dd : ""; prevDay = dd; return `<tr><td>${esc(sh)}</td><td>${fmtT(t)}</td><td class="${k === "Slack" ? "" : "hi"}">${k}</td><td>${s.toFixed(2)} m/s</td><td>${d === null ? "" : compass(d) + " " + Math.round((d + 360) % 360) + "°"}</td></tr>`; }).join("");
-  lastTable = "time_mvt,level_m,speed_ms,towards_deg\n" + times.map((t, i) => { const d = new Date(t + MVT).toISOString().slice(0, 16).replace("T", " "); return `${d},${h[i].toFixed(3)},${sp[i].toFixed(3)},${Math.round((Math.atan2(u[i], v[i]) / D2R + 360) % 360)}`; }).join("\n");
-  chart($("chLevel"), times, [[h, "var(--sea2)"]], hl.map(e => [e[0], e[2], e[1] === "High"]), "Water level (m)");
+  last = { s, times, h, sp, u, v, hl, fl, days, sd };
+  lastTable = `time_mvt,level_m_${state.datum === "low" ? "above_lowest_tide" : "msl"},speed_ms,towards_deg\n` + times.map((t, i) => { const d = new Date(t + MVT).toISOString().slice(0, 16).replace("T", " "); return `${d},${h[i].toFixed(3)},${sp[i].toFixed(3)},${Math.round((Math.atan2(u[i], v[i]) / D2R + 360) % 360)}`; }).join("\n");
+  chart($("chLevel"), times, [[h, "var(--sea2)"]], hl.map(e => [e[0], e[2], e[1] === "High"]), "Water level (m, " + datumWord() + ")");
+  $("datumNote").textContent = state.datum === "low" ? `Zero is the lowest tide expected in the next 12 months here (${Math.abs(lowestTide(s)).toFixed(2)} m below mean sea level), close to what tide tables call chart datum.` : "Zero is mean sea level. Negative heights are below it.";
   chart($("chFlow"), times, [[sp, "var(--coral)"]], fl.filter(e => e[1] === "Slack").map(e => [e[0], e[2], false]), "Current speed (m/s)");
   sendSummary(hl, maxR);
 }
@@ -389,14 +414,51 @@ function chart(svg, times, series, marks, label) {
   let g = `<text x="${l}" y="13" font-size="12" fill="currentColor" opacity=".7">${esc(label)}</text>`;
   for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g += `<line x1="${l}" x2="${w - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${l - 4}" y="${Y(v) + 4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">${v.toFixed(2)}</text>`; }
   const d0 = new Date(times[0] + MVT); d0.setUTCHours(24, 0, 0, 0);
-  for (let d = d0.getTime() - MVT; d < times[times.length - 1]; d += 86400e3) g += `<line x1="${X(d)}" x2="${X(d)}" y1="${t}" y2="${h - b}" stroke="currentColor" opacity=".18"/><text x="${X(d) + 3}" y="${h - 6}" font-size="11" fill="currentColor" opacity=".6">${esc(fmtD(d))}</text>`;
+  const every = Math.max(1, Math.ceil(64 / ((w - l - r) / ((times[times.length - 1] - times[0]) / 86400e3))));   // day labels at least 64 px apart
+  for (let d = d0.getTime() - MVT, k = 0; d < times[times.length - 1]; d += 86400e3, k++) if (k % every === 0) g += `<line x1="${X(d)}" x2="${X(d)}" y1="${t}" y2="${h - b}" stroke="currentColor" opacity=".18"/><text x="${X(d) + 3}" y="${h - 6}" font-size="11" fill="currentColor" opacity=".6">${esc(fmtD(d))}</text>`;
   for (const [s, col] of series) { const step = Math.max(1, Math.floor(s.length / (w * 1.5))); let p = ""; for (let i = 0; i < s.length; i += step) p += (p ? "L" : "M") + X(times[i]).toFixed(1) + "," + Y(s[i]).toFixed(1); g += `<path d="${p}" fill="none" stroke="${col}" stroke-width="2"/>`; }
   for (const [tt, v, up] of marks) g += `<circle cx="${X(tt)}" cy="${Y(v)}" r="3" fill="${up ? "var(--coral)" : "var(--sea2)"}"/>`;
   if (state.t >= times[0] && state.t <= times[times.length - 1]) g += `<line x1="${X(state.t)}" x2="${X(state.t)}" y1="${t}" y2="${h - b}" stroke="var(--coral)" stroke-dasharray="3 3"/>`;
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.innerHTML = g;
 }
 for (const id of ["start", "days"]) $(id).addEventListener("change", updateLocation);
-$("csv").onclick = async () => { try { await navigator.clipboard.writeText(lastTable); $("csv").textContent = "Copied"; } catch { $("csv").textContent = "Copy failed"; } setTimeout(() => $("csv").textContent = "Copy table (CSV)", 1500); };
+function save(name, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const fileBase = () => `dhiyavaru_${slug(last.s.name)}_${new Date(last.sd + MVT).toISOString().slice(0, 10)}_${last.days}d`;
+$("csv").onclick = () => { if (!last) return; save(fileBase() + "_10min.csv", new Blob([`# dhiyavaru tide prediction, ${last.s.name} (${last.s.lat.toFixed(4)} N, ${last.s.lon.toFixed(4)} E), Maldives time, heights ${datumWord()}\n` + lastTable + "\n"], { type: "text/csv" })); };
+$("csvHL").onclick = () => {
+  if (!last) return;
+  const rows = last.hl.map(([t, k, z]) => `${new Date(t + MVT).toISOString().slice(0, 16).replace("T", " ")},${k},${z.toFixed(2)}`).join("\n");
+  save(fileBase() + "_tide_table.csv", new Blob([`# dhiyavaru tide table, ${last.s.name} (${last.s.lat.toFixed(4)} N, ${last.s.lon.toFixed(4)} E), Maldives time (UTC+5), heights in m ${datumWord()}\ntime_mvt,tide,height_m\n${rows}\n`], { type: "text/csv" }));
+};
+$("png").onclick = () => { if (last) tidePNG(last).toBlob(b => save(fileBase() + ".png", b), "image/png"); };
+function tidePNG(L) {               // a self-contained, shareable tide graph
+  const Wd = 1600, Hd = 900, c = document.createElement("canvas"); c.width = Wd; c.height = Hd; const g = c.getContext("2d");
+  const ink = "#092447", sub = "#506786", sea = "#154f9f", hot = "#c2560f", grid = "#dce6f3";
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, Wd, Hd);
+  g.fillStyle = ink; g.font = "800 44px Manrope, Arial, sans-serif"; g.fillText(`Tide at ${L.s.name}`, 70, 92);
+  g.fillStyle = sub; g.font = "500 24px Manrope, Arial, sans-serif";
+  g.fillText(`${fmtD(L.sd)} to ${fmtD(L.sd + L.days * 86400e3 - 1)} · Maldives time (UTC+5) · heights in metres ${datumWord()} · ${L.s.lat.toFixed(3)}° N, ${L.s.lon.toFixed(3)}° E`, 70, 134);
+  const l = 120, r = Wd - 60, t = 190, b = Hd - 150;
+  let lo = Math.min(...L.h), hi = Math.max(...L.h); const pv = (hi - lo) * 0.12; lo -= pv; hi += pv;
+  const X = tt => l + (tt - L.times[0]) / (L.times[L.times.length - 1] - L.times[0]) * (r - l), Y = v => t + (hi - v) / (hi - lo) * (b - t);
+  g.strokeStyle = grid; g.lineWidth = 1.5; g.fillStyle = sub; g.font = "500 22px Manrope, Arial, sans-serif"; g.textAlign = "right";
+  for (let k = 0; k <= 5; k++) { const v = lo + (hi - lo) * k / 5; g.beginPath(); g.moveTo(l, Y(v)); g.lineTo(r, Y(v)); g.stroke(); g.fillText(v.toFixed(2), l - 14, Y(v) + 8); }
+  g.textAlign = "left"; const d0 = new Date(L.times[0] + MVT); d0.setUTCHours(24, 0, 0, 0);
+  for (let d = d0.getTime() - MVT; d < L.times[L.times.length - 1]; d += 86400e3) { g.beginPath(); g.moveTo(X(d), t); g.lineTo(X(d), b); g.stroke(); g.fillText(fmtD(d), X(d) + 8, b + 34); }
+  g.beginPath(); L.h.forEach((v, i) => i ? g.lineTo(X(L.times[i]), Y(v)) : g.moveTo(X(L.times[i]), Y(v)));
+  g.lineTo(X(L.times[L.times.length - 1]), b); g.lineTo(X(L.times[0]), b); g.closePath(); g.fillStyle = "rgba(21,79,159,.10)"; g.fill();
+  g.beginPath(); L.h.forEach((v, i) => i ? g.lineTo(X(L.times[i]), Y(v)) : g.moveTo(X(L.times[i]), Y(v))); g.strokeStyle = sea; g.lineWidth = 4; g.stroke();
+  g.font = "700 20px Manrope, Arial, sans-serif"; g.textAlign = "center";
+  const lab = L.days <= 7;
+  for (const [tt, k, z] of L.hl) { const x = X(tt), y = Y(z), up = k === "High"; g.fillStyle = up ? hot : sea; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
+    if (lab) { g.fillStyle = ink; g.fillText(`${fmtT(tt)}  ${fmtH(z)}`, x, up ? y - 18 : y + 34); } }
+  g.textAlign = "left"; g.fillStyle = sub; g.font = "500 20px Manrope, Arial, sans-serif";
+  g.fillText("dhiyavaru. tides from a whole-Maldives Thetis model, checked against the Malé, Gan and Hanimaadhoo tide gauges. Not for navigation.", 70, Hd - 64);
+  g.fillText("Research Development Office, The Maldives National University · zubba02.github.io/dhiyavaru-web", 70, Hd - 32);
+  return c;
+}
+for (const b of document.querySelectorAll("[data-datum]")) b.onclick = () => { state.datum = b.dataset.datum; document.querySelectorAll("[data-datum]").forEach(x => x.setAttribute("aria-pressed", x === b)); updateLocation(); updateNow(); };
 
 // ------------------------------------------------------------------ particles (drift + plume share the stepper)
 const randn = () => { let a = 0, b = 0; while (!a) a = Math.random(); while (!b) b = Math.random(); return Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b); };
@@ -412,7 +474,7 @@ function stepParts(parts, dt, cfg) {
     const ml = p.lo + u1 * dt / 2 / mx, mla = p.la + v1 * dt / 2 / my;
     const uv2 = uvAt(ml, mla) || uv;
     const nlo = p.lo + ((uv2[0] + wu + bu) * dt + sig * randn()) / mx, nla = p.la + ((uv2[1] + wv + bv) * dt + sig * randn()) / my;
-    if (!isWet(nlo, nla)) { p.stuck = true; continue; }
+    if (!isWet(nlo, nla)) { p.stuck = true; continue; }     // reached a reef flat, shore or island: it stays there
     p.lo = nlo; p.la = nla;
     if (p.trail) { p.trail.push([nlo, nla]); if (p.trail.length > 120) p.trail.shift(); }
   }
@@ -520,6 +582,7 @@ for (const b of document.querySelectorAll(".tabs button")) b.onclick = () => {
   if (b.dataset.t === "loc") updateLocation();
   if (b.dataset.t === "trk") stats("trk");
   if (b.dataset.t === "plm") stats("plm");
+  if (b.dataset.t === "val") gaugeCharts();
 };
 
 // ------------------------------------------------------------------ validation
@@ -531,6 +594,31 @@ function vtable(i) {            // gauge vs model harmonic constants (validate_g
   return `<div class="tblw" style="margin-top:10px"><table class="tbl"><thead><tr><th>Tide</th><th>Gauge cm</th><th>Model cm</th><th>Phase diff</th></tr></thead><tbody>${r}</tbody></table></div>
     <p class="note" style="margin-top:8px">UHSLC ${v.uhslc}, year ${v.year}. Combined difference ${v.rss_cm.toFixed(1)} cm. Over 30 days the model is within ${v.rms_model_cm.toFixed(1)} cm RMS of the gauge, against ${v.rms_gaugefit_cm.toFixed(1)} cm for the gauge's own tidal fit (the rest is weather and surges).</p>`;
 }
+function gaugeTide(i, times) {     // the gauge's own tide, from its UHSLC harmonic constants (+ the same P1/K2 inference as the model)
+  const v = V(i); if (!v) return null;
+  const R = v.rows.slice(), add = (c, src, r) => { const s = R.find(x => x.c === src); if (s && !R.some(x => x.c === c)) R.push({ c, Ag: s.Ag * r, gg: s.gg }); };
+  add("K2", "S2", 0.272); add("P1", "K1", 0.331);
+  return TC.series(R.map(x => x.c), R.map(x => x.Ag), R.map(x => x.gg), times);
+}
+function gaugeCharts() {             // model and gauge, a whole spring-neap cycle and a 3-day close-up, at all three gauges
+  const box = $("gcharts"); if (!box || !DATA.validation) return;
+  if (!gaugeCharts.tiles) { gaugeCharts.tiles = true; Promise.all(DATA.gauges.map(([, lo, la]) => tilesFor(lo, la))).then(() => { if (!$("p-val").hidden) gaugeCharts(); }); }
+  const d = new Date(state.t + MVT); d.setUTCHours(0, 0, 0, 0); const t0 = d.getTime() - MVT - 7 * 86400e3;
+  const T30 = Array.from({ length: 30 * 24 + 1 }, (_, i) => t0 + i * HOUR), T3 = Array.from({ length: 3 * 72 + 1 }, (_, i) => d.getTime() - MVT + i * 1200e3);
+  if (!box.children.length) box.innerHTML = DATA.gauges.map(([n], i) => { const v = V(i); if (!v) return ""; const m2 = v.rows.find(x => x.c === "M2");
+    const mins = Math.round(m2.dg / 28.984 * 60);
+    return `<div class="gc"><div class="gh"><b>${esc(n)}</b><span>UHSLC ${v.uhslc} · ${v.year}</span></div>
+      <div class="badges"><div><b>${Math.round(Math.abs(m2.Am / m2.Ag - 1) * 100)}%</b><span>main tide height difference</span></div><div><b>${Math.abs(mins)} min</b><span>${mins > 0 ? "later" : mins < 0 ? "earlier" : "difference"} in timing</span></div><div><b>${v.rss_cm.toFixed(1)} cm</b><span>all tides combined</span></div></div>
+      <div class="chart"><svg id="gc30_${i}" role="img" aria-label="Model and gauge over 30 days at ${esc(n)}"></svg></div>
+      <div class="chart" style="margin-top:8px"><svg id="gc3_${i}" class="short3" role="img" aria-label="Model and gauge over 3 days at ${esc(n)}"></svg></div>
+      <details><summary>Tide by tide</summary>${vtable(i)}</details></div>`; }).join("");
+  DATA.gauges.forEach(([n, lo, la], i) => {
+    const pc = pointCons(lo, la); if (!pc || !$("gc30_" + i)) return;
+    const g30 = gaugeTide(i, T30), m30 = TC.series(pc.cons, pc.ea, pc.ep, T30), g3 = gaugeTide(i, T3), m3 = TC.series(pc.cons, pc.ea, pc.ep, T3);
+    chart($("gc30_" + i), T30, [[g30, "var(--ink3)"], [m30, "var(--coral)"]], [], "30 days: gauge grey, model orange (m)");
+    chart($("gc3_" + i), T3, [[g3, "var(--ink3)"], [m3, "var(--coral)"]], [], "The next 3 days, close up");
+  });
+}
 function gaugeCons(i) { const [, lo, la] = DATA.gauges[i]; return pointCons(lo, la); }
 function renderGauges() {
   $("gauges").innerHTML = DATA.gauges.map(([n, lo, la], i) => {
@@ -538,7 +626,7 @@ function renderGauges() {
     return `<div class="gcard${i === gSel ? " on" : ""}"><div class="gh"><b>${esc(n)}</b><span>model M2 ${(m2 * 100).toFixed(0)} cm</span></div>
       <div class="acts"><button class="btn${i === gSel ? " primary" : ""}" data-g="${i}" data-a="pick">${i === gSel ? "Selected" : "Select"}</button>
       <label class="btn file">Load gauge CSV<input type="file" accept=".csv,.txt" data-g="${i}" data-a="file" class="vh"></label>
-      ${V(i) ? `<button class="btn" data-g="${i}" data-a="sample">Compare with the gauge</button>` : `<button class="btn" data-g="${i}" data-a="sample">Sample observations</button>`}</div>${vtable(i)}</div>`;
+      </div></div>`;
   }).join("");
 }
 $("gauges").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; gSel = +b.dataset.g; if (b.dataset.a === "sample") sampleObs(); renderGauges(); compare(); });
@@ -591,6 +679,7 @@ function sendSummary(hl, maxR) {
 }
 window.addEventListener("message", e => { const d = e.data; if (d && d.type === "tide-select" && isFinite(d.lat) && isFinite(d.lon)) { select(+d.lon, +d.lat, d.name ? String(d.name) : null); view.lon = +d.lon; view.lat = +d.lat; view.k = Math.max(view.k, 900); draw(); } });
 window.TideExplorer = { select: (lat, lon, name) => select(lon, lat, name) };
+window.DHV = { view, sim, state, onLand, draw };   // handy for debugging in the console
 $("copyApi").onclick = async () => { try { await navigator.clipboard.writeText($("api").textContent); $("copyApi").textContent = "Copied"; } catch { $("copyApi").textContent = "Copy failed"; } };
 
 // ------------------------------------------------------------------ theme switch (same key as Raalhu, so both sites match)

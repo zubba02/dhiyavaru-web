@@ -2,7 +2,9 @@
 """
 build_data.py -- make dhiyavaru's data files from the Thetis harmonic analysis.
 
-    python3 build_data.py tide_constants.npz maldives_tides_600m.msh maldives_tides_600m_bathy.npz mesh.msh atholhu_islands.json
+    python3 build_data.py tide_constants.npz maldives_tides_600m.msh maldives_tides_600m_bathy.npz coast.js atholhu_islands.json
+
+coast.js is raalhu-web/data/coast.js (GADM 4.1 island outlines, including reclaimed islands such as Hulhumalé).
 
 Reads tide_constants.npz (from harmonics.py: amplitude + Greenwich phase of level, u and v on the
 mesh nodes), interpolates the complex constants linearly inside the model's triangles onto
@@ -25,7 +27,7 @@ from shapely.ops import unary_union
 sys.path.insert(0, "/home/claude/natmesh")
 from loops import loops_from_mesh  # noqa: E402
 
-NPZ, MESH, BATHY, ISLMESH, ATH = sys.argv[1:6]
+NPZ, MESH, BATHY, COAST, ATH = sys.argv[1:6]
 OUT = os.path.dirname(os.path.abspath(__file__))
 to_ll = Transformer.from_crs("EPSG:32643", "EPSG:4326", always_xy=True).transform
 
@@ -84,7 +86,7 @@ def make_grid(name, lo0, lo1, la0, la1, dd):
     lons = np.round(np.arange(lo0, lo1 + 1e-9, dd), 6); lats = np.round(np.arange(la0, la1 + 1e-9, dd), 6)
     LO, LA = np.meshgrid(lons, lats); lo, la = LO.ravel(), LA.ravel()
     k, inside = interp(lo, la)
-    wet = inside & np.isfinite(k["e"][0])
+    wet = inside & np.isfinite(k["e"][0]) & ~on_land(lo, la)
     idx = np.where(wet)[0]
     g = {"name": name, "lon0": float(lons[0]), "lat0": float(lats[0]), "d": dd, "nx": len(lons), "ny": len(lats), "cons": CONS,
          "wet": b64(np.packbits(wet.astype(np.uint8)), np.uint8),
@@ -97,11 +99,21 @@ def make_grid(name, lo0, lo1, la0, la1, dd):
     g["scale"] = {"ea": 1 / SC["ea"], "ua": 1 / SC["ua"], "va": 1 / SC["va"], "ph": 360 / 256}
     return g, len(idx)
 
-# ------------------------------------------------------------------ islands, reefs (as before)
+# ------------------------------------------------------------------ islands (GADM outlines from raalhu's coast.js), reefs
+_c = open(COAST).read(); _c = json.JSONDecoder().raw_decode(_c[_c.find('["coast"]=') + len('["coast"]='):])[0]
 islands = []
-for l in loops_from_mesh(ISLMESH, 100):
-    lo_, la_ = to_ll(l[:, 0], l[:, 1]); p = Polygon(np.column_stack([lo_, la_])).buffer(0)
-    if p.area > 0: islands.append(p.simplify(0.0004))
+for r in _c["rings"]:
+    if len(r) < 4: continue
+    p = Polygon(r).buffer(0)
+    if p.is_empty: continue
+    for q in getattr(p, "geoms", [p]):
+        q = q.simplify(0.00012)
+        if q.area > 2e-8: islands.append(q)
+import shapely
+
+from shapely import contains_xy
+LANDU = unary_union(islands)
+def on_land(lo, la): return contains_xy(LANDU, lo, la)
 import contourpy
 cg = contourpy.contour_generator(bx, by, gaussian_filter(bz, 0.8), line_type="Separate")
 reefs = []
@@ -140,7 +152,7 @@ for code, (a0, a1, o0, o1) in A["box"].items():
 
 data = {"placeholder": False, "created": "2026-12-28",
         "model": {"name": "Thetis 2D, 600 m mesh, TPXO7 boundary", "analysed": "30 days from 2027-01-06", "constituents": CONS, "inferred": ["K2", "P1"]},
-        "grids": [nat], "tiles": tiles, "islands": [np.round(np.asarray(p.exterior.coords), 4).tolist() for p in islands],
+        "grids": [nat], "tiles": tiles, "islands": [np.round(np.asarray(p.exterior.coords), 5).tolist() for p in islands],
         "reefs": reefs, "places": places, "atolls": atolls, "gauges": gauges, "validation": VAL}
 txt = "window.TIDE_DATA=" + json.dumps(data, separators=(",", ":")) + ";\n"
 open(os.path.join(OUT, "tide_data.js"), "w").write(txt)
