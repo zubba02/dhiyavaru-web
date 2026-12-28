@@ -322,19 +322,34 @@ function drawScale() {
 }
 
 // ------------------------------------------------------------------ map interaction
-const ptrs = new Map(); let downAt = null, pinch0 = null;
-cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]); downAt = [e.offsetX, e.offsetY, Date.now()]; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: view.k }; } });
+const ptrs = new Map(); let downAt = null, pinch0 = null, mid0 = null, tipT = 0;
+// phones: one finger scrolls the page (and taps pick a place); two fingers move and zoom the map
+const isTouch = e => e.pointerType === "touch";
+function twoFingerTip() { const h = $("hint2"); if (!h || Date.now() - tipT < 2500) return; tipT = Date.now(); h.style.opacity = 1; clearTimeout(twoFingerTip.t); twoFingerTip.t = setTimeout(() => h.style.opacity = 0, 1600); }
+cv.addEventListener("pointerdown", e => {
+  if (!isTouch(e)) cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, [e.offsetX, e.offsetY, e.pointerType]); downAt = ptrs.size === 1 ? [e.offsetX, e.offsetY, Date.now()] : null;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: view.k }; mid0 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+});
 cv.addEventListener("pointermove", e => {
   if (!ptrs.has(e.pointerId)) return;
-  const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
-  if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; view.k = Math.max(60, Math.min(6000, pinch0.k * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d)); draw(); return; }
+  const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY, e.pointerType]);
+  if (ptrs.size === 2 && pinch0) {
+    const [a, b] = [...ptrs.values()], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    view.k = Math.max(60, Math.min(6000, pinch0.k * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d));
+    view.lon -= (m[0] - mid0[0]) / (view.k * COS); view.lat += (m[1] - mid0[1]) / view.k; mid0 = m; draw(); return;
+  }
+  if (isTouch(e)) { if (downAt && Math.hypot(e.offsetX - downAt[0], e.offsetY - downAt[1]) > 12) twoFingerTip(); return; }
   view.lon -= (e.offsetX - prev[0]) / (view.k * COS); view.lat += (e.offsetY - prev[1]) / view.k; draw();
 });
+const endPtr = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) { pinch0 = null; mid0 = null; } };
 cv.addEventListener("pointerup", e => {
-  ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null;
-  if (downAt && Math.hypot(e.offsetX - downAt[0], e.offsetY - downAt[1]) < 5 && Date.now() - downAt[2] < 500) mapClick(lonOf(e.offsetX), latOf(e.offsetY));
+  const tap = downAt && ptrs.size === 1 && Math.hypot(e.offsetX - downAt[0], e.offsetY - downAt[1]) < 8 && Date.now() - downAt[2] < 500;
+  endPtr(e); if (tap) mapClick(lonOf(e.offsetX), latOf(e.offsetY));
   downAt = null;
 });
+cv.addEventListener("pointercancel", e => { endPtr(e); downAt = null; });     // the page took over the gesture to scroll
+cv.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 cv.addEventListener("wheel", e => { e.preventDefault(); const lo = lonOf(e.offsetX), la = latOf(e.offsetY); view.k = Math.max(60, Math.min(6000, view.k * Math.exp(-e.deltaY * 0.0015))); view.lon = lo - (e.offsetX - W / 2) / (view.k * COS); view.lat = la + (e.offsetY - H / 2) / view.k; draw(); }, { passive: false });
 const zoomBy = f => { view.k = Math.max(60, Math.min(6000, view.k * f)); draw(); };
 $("zin").onclick = () => zoomBy(1.6); $("zout").onclick = () => zoomBy(1 / 1.6);
@@ -455,7 +470,7 @@ function tidePNG(L) {               // a self-contained, shareable tide graph
     if (lab) { g.fillStyle = ink; g.fillText(`${fmtT(tt)}  ${fmtH(z)}`, x, up ? y - 18 : y + 34); } }
   g.textAlign = "left"; g.fillStyle = sub; g.font = "500 20px Manrope, Arial, sans-serif";
   g.fillText("dhiyavaru. tides from a whole-Maldives Thetis model, checked against the Malé, Gan and Hanimaadhoo tide gauges. Not for navigation.", 70, Hd - 64);
-  g.fillText("Research Development Office, The Maldives National University · zubba02.github.io/dhiyavaru-web", 70, Hd - 32);
+  g.fillText("Shuaib Rasheed · zubba02.github.io/dhiyavaru-web", 70, Hd - 32);
   return c;
 }
 for (const b of document.querySelectorAll("[data-datum]")) b.onclick = () => { state.datum = b.dataset.datum; document.querySelectorAll("[data-datum]").forEach(x => x.setAttribute("aria-pressed", x === b)); updateLocation(); updateNow(); };

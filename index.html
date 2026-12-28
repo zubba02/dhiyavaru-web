@@ -75,6 +75,8 @@ main{padding:20px var(--gutter) 0}
 .ibtn:hover{border-color:var(--sea)}
 .ibtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 #mapwrap{position:relative;height:min(72vh,780px);min-height:440px;background:var(--mapbg);touch-action:none}
+@media (pointer:coarse){#mapwrap,#map{touch-action:pan-y}}
+#hint2{position:absolute;inset:auto 0 16px 0;margin:auto;width:max-content;max-width:90%;padding:9px 15px;border-radius:99px;background:rgba(6,14,30,.85);color:#fff;font-size:13px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .25s;z-index:2}
 #map{display:block;width:100%;height:100%;cursor:grab}
 #map:active{cursor:grabbing}
 #hint{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:none;padding:9px 15px;border-radius:99px;background:var(--sea);color:var(--accent-ink);font-size:13px;font-weight:700;box-shadow:0 8px 22px rgba(0,0,0,.3);white-space:nowrap;z-index:2}
@@ -214,7 +216,7 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
  #flowLinks.open{display:flex}
  main{padding:12px 10px 0}.ws{padding:12px;border-radius:18px}
  .tool{grid-template-columns:1fr 1fr}.tool .fld:nth-child(2){grid-column:1/-1;grid-row:2}
- #mapwrap{height:60vh;min-height:360px}
+ #mapwrap{height:52vh;min-height:320px}
  .tl{grid-template-columns:1fr}.tl #tlSvg{grid-row:4}.tlt{text-align:left;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.tlt #now{margin:0 0 0 auto}
  .frow{grid-template-columns:1fr}
 }
@@ -256,7 +258,7 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
         <button class="ibtn" id="zout" type="button" aria-label="Zoom out">&minus;</button>
         <button class="ibtn" id="zall" type="button" aria-label="Show all atolls"><svg viewBox="0 0 16 16"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg></button>
       </div>
-      <div id="mapwrap"><canvas id="map" aria-label="Map of tides and currents"></canvas><div id="hint">Click the map to set the release point</div></div>
+      <div id="mapwrap"><canvas id="map" aria-label="Map of tides and currents"></canvas><div id="hint">Click the map to set the release point</div><div id="hint2">Use two fingers to move the map</div></div>
       <div class="legend">
         <b id="scaleT">Water level (m)</b><span class="u" id="scaleU">relative to mean sea level</span>
         <canvas id="scaleC" width="180" height="10"></canvas>
@@ -401,8 +403,8 @@ footer{margin-top:20px;padding:56px var(--gutter) 34px;border-top:1px solid var(
     <div><b>Official warnings</b><a href="https://www.meteorology.gov.mv/">Maldives Meteorological Service ↗</a><a href="https://ndma.gov.mv/">NDMA ↗</a></div>
   </div>
   <div class="fend">
-    <span class="sm">Research Development Office, The Maldives National University · shuaib.rasheed@mnu.edu.mv</span>
-    <div class="logos"><a href="https://mnu.edu.mv/" aria-label="The Maldives National University"><img src="img/mnu.png" alt="The Maldives National University"></a><a href="https://www.imperial.ac.uk/" aria-label="Imperial College London"><img src="img/imperial-web.png" alt="Imperial College London" style="height:20px"></a></div>
+    <span class="sm">Shuaib Rasheed · part of <a href="https://zubba02.github.io/atholhu/">atholhu.</a></span>
+    <div class="logos"><a href="https://www.imperial.ac.uk/" aria-label="Imperial College London"><img src="img/imperial-web.png" alt="Imperial College London" style="height:24px"></a></div>
     <a href="#flowTop">Back to top ↑</a>
   </div>
 </footer>
@@ -427,7 +429,7 @@ frame.contentWindow.postMessage({type: "tide-select", lat: 1.834, lon: 73.502, n
     <div class="btns"><button class="btn" id="copyApi" type="button">Copy</button></div>
     <h3>Limits</h3>
     <ul><li>Tide only: no wind-driven, wave-driven or monsoon currents in the model itself.</li><li>Currents are depth-averaged.</li><li>Not for navigation or search and rescue. For official warnings follow the Maldives Meteorological Service and NDMA.</li></ul>
-    <p class="sm">Shuaib Rasheed, Research Development Office, The Maldives National University. Part of <a href="https://zubba02.github.io/atholhu/">atholhu.</a></p>
+    <p class="sm">Shuaib Rasheed. Part of <a href="https://zubba02.github.io/atholhu/">atholhu.</a></p>
   </div>
 </div>
 

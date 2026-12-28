@@ -7,7 +7,7 @@ Works by double-clicking index.html; no server needed.
 
 ## Files
 - `index.html`: the page, in the Raalhu look (shares the light/dark setting with Raalhu)
-- `img/`: Manrope font and the MNU and Imperial logos
+- `img/`: Manrope font and the Imperial logo
 - `dhiyavaru.js`: map, tide predictions, drift, plume and tide-gauge checks
 - `tidecore.js`: astronomical arguments and nodal corrections
 - `tide_data.js`: real tidal constants from the Thetis run on a 2.8 km national grid, plus islands, reefs, 189 island names, gauges and the gauge check
@@ -28,5 +28,5 @@ To list dhiyavaru in another tool's atholhu. menu, add this entry to the TOOLS l
 
     {"id": "dhiyavaru", "n": "dhiyavaru", "l": "Tides & currents", "c": "#0891b2", "u": "https://zubba02.github.io/dhiyavaru-web/"},
 
-Research Development Office, The Maldives National University · shuaib.rasheed@mnu.edu.mv
+Shuaib Rasheed · part of atholhu.
 Not for navigation or search and rescue.
