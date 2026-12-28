@@ -129,7 +129,24 @@ ANAME = {"HA": "Haa Alif", "HDh": "Haa Dhaalu", "Sh": "Shaviyani", "N": "Noonu",
          "Th": "Thaa", "L": "Laamu", "GA": "Gaafu Alif", "GDh": "Gaafu Dhaalu", "Gn": "Fuvahmulah", "S": "Addu"}
 from collections import Counter
 cnt = Counter(r[0] for r in A["isl"])
-places = [[r[0] if cnt[r[0]] == 1 else f"{r[0]} ({ANAME[r[3]]})", round(r[2], 4), round(r[1], 4)] for r in A["isl"]]
+places = [[r[0] if cnt[r[0]] == 1 else f"{r[0]} ({ANAME[r[3]]})", round(r[2], 4), round(r[1], 4), 1] for r in A["isl"]]   # rank 1: inhabited
+# rank 2: the other named islands (resorts, industrial, uninhabited) from raalhu's national overwash list (860 islands)
+STORM = os.environ.get("STORM_ISLANDS", "/home/claude/raalhu-web/data/maldives/20261226/islands.js")
+if os.path.exists(STORM):
+    _s = open(STORM).read(); SI = json.JSONDecoder().raw_decode(_s[_s.find("={") + 1:])[0]["islands"]
+    SI = [x for x in SI if x.get("name") and not x["name"].lower().startswith("unnamed")]
+    have = [(p[1], p[2], p[0].split(" (")[0].lower()) for p in places]
+    extra = []
+    for x in SI:
+        if any(abs(x["lon"] - lo) < 0.01 and abs(x["lat"] - la) < 0.01 for lo, la, _ in have): continue      # already there (inhabited list)
+        extra.append(x)
+    ec = Counter(x["name"] for x in extra); used = {p[0] for p in places}
+    for x in extra:
+        nm = x["name"].replace("`", "'")
+        if ec[x["name"]] > 1 or nm in used: nm = f"{nm} ({x['atoll'].split(' (')[0]})"
+        if nm in used: continue
+        used.add(nm); places.append([nm, round(x["lon"], 4), round(x["lat"], 4), 2])
+    print(f"named places: {len(places)} ({sum(p[3] == 1 for p in places)} inhabited + {sum(p[3] == 2 for p in places)} others)")
 atolls = [[ANAME[k], round(o0, 3), round(o1, 3), round(a0, 3), round(a1, 3)] for k, (a0, a1, o0, o1) in A["box"].items()]
 
 # ------------------------------------------------------------------ gauges + validation (validate_gauges.py output)

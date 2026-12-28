@@ -250,7 +250,7 @@ function draw() {
   // gauges, places, selection
   cx.font = "600 12px Manrope, Arial, sans-serif";
   for (const [n, lo, la] of DATA.gauges) { const x = px(lo), y = py(la); cx.fillStyle = T.accent; cx.strokeStyle = T.halo; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x, y - 7); cx.lineTo(x + 6, y + 5); cx.lineTo(x - 6, y + 5); cx.closePath(); cx.stroke(); cx.fill(); }
-  if (view.k > 350) { cx.lineJoin = "round"; cx.lineWidth = 3; cx.strokeStyle = T.halo; cx.fillStyle = T.ink; for (const [n, lo, la] of DATA.places) { const x = px(lo), y = py(la); if (x > -50 && x < W && y > 0 && y < H) { cx.strokeText(n, x + 6, y - 4); cx.fillText(n, x + 6, y - 4); } } }
+  if (view.k > 350) { cx.lineJoin = "round"; cx.lineWidth = 3; cx.strokeStyle = T.halo; cx.fillStyle = T.ink; for (const [n, lo, la, rk] of DATA.places) { if (rk === 2 && view.k < 1500) continue; const x = px(lo), y = py(la); if (x > -50 && x < W && y > 0 && y < H) { cx.strokeText(n, x + 6, y - 4); cx.fillText(n, x + 6, y - 4); } } }
   for (const [pt, col] of [[state.sel, T.accent], [state.relTrk, "#ffd23f"], [state.relPlm, "#c792ea"]]) {
     if (!pt) continue; const x = px(pt.lon), y = py(pt.lat);
     cx.lineWidth = 4; cx.strokeStyle = T.halo; cx.beginPath(); cx.arc(x, y, 8, 0, 7); cx.stroke();

@@ -10,7 +10,7 @@ Works by double-clicking index.html; no server needed.
 - `img/`: Manrope font and the Imperial logo
 - `dhiyavaru.js`: map, tide predictions, drift, plume and tide-gauge checks
 - `tidecore.js`: astronomical arguments and nodal corrections
-- `tide_data.js`: real tidal constants from the Thetis run on a 2.8 km national grid, plus islands, reefs, 189 island names, gauges and the gauge check
+- `tide_data.js`: real tidal constants from the Thetis run on a 2.8 km national grid, plus 791 island outlines (GADM), reefs, 594 named islands (189 inhabited from atholhu + 405 resorts, industrial and uninhabited from the raalhu storm list), gauges and the gauge check
 - `tiles/`: 550 m detail grids, one per atoll, loaded when someone zooms in or picks a place there
 - `tide_lookup.js`: small helper other tools load to show "tide now" (atholhu. uses it)
 - `build_data.py`: rebuilds tide_data.js and tiles/ from tide_constants.npz (see the top of the file)
