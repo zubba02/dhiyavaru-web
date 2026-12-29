@@ -106,5 +106,20 @@ function pointCons(lo, la) {
       nextHigh: H && { time: H[0], height: H[2] }, nextLow: L && { time: L[0], height: L[2] }, range: rng, depth: pc.depth, nextSlack: slack[0] || null, nextPeak: peak[0] || null, peakToday: Math.max(0, ...sp.slice(0, 145)),
       series: { times: times.filter((_, i) => i % 3 === 1), level: Array.from(h).filter((_, i) => i % 3 === 1) }, placeholder: !!DATA.placeholder };
   }
-  window.TIDES = { at, fmtT };
+  // spring tides: the peak of each fortnight's highest daily tide over the next `days`, refined to 10 min.
+  // top = among the highest few of the year (worth knowing about; not a warning).
+  function springs(lat, lon, days = 365, t0 = Date.now()) {
+    const pc = pointCons(lon, lat); if (!pc) return null;
+    const lev = ts => TC.series(pc.cons, pc.ea, pc.ep, ts).map((x, i) => x + (TC.seasonal ? TC.seasonal(ts[i], lat, DATA.seasonal) : 0));
+    const ts = Array.from({ length: days * 24 + 1 }, (_, i) => t0 + i * HOUR), h = lev(ts), day = [];
+    for (let i = 0; i < ts.length; i++) { const d = Math.floor((ts[i] + MVT) / 864e5); const L = day[day.length - 1];
+      if (!L || L.d !== d) day.push({ d, t: ts[i], h: h[i] }); else if (h[i] > L.h) { L.t = ts[i]; L.h = h[i]; } }
+    const out = [];
+    for (let i = 0; i < day.length; i++) { let pk = true; for (let j = Math.max(0, i - 4); j <= Math.min(day.length - 1, i + 4); j++) if (day[j].h > day[i].h || (day[j].h === day[i].h && j < i)) pk = false;
+      if (pk && i > 0 && i < day.length - 1) { const fs = Array.from({ length: 13 }, (_, k) => day[i].t + (k - 6) * 600e3), fh = lev(fs); let b = 0; fh.forEach((v, k) => { if (v > fh[b]) b = k; }); out.push({ time: fs[b], height: fh[b] }); } }
+    const cut = out.map(o => o.height).sort((a, b) => b - a)[Math.min(4, out.length - 1)] ?? Infinity;
+    out.forEach(o => { o.top = o.height >= cut; });
+    return out;
+  }
+  window.TIDES = { at, fmtT, springs };
 })();

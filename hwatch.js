@@ -40,7 +40,20 @@
 .hwx .hx{display:flex;justify-content:space-between;font-size:11.5px;color:#9fbbdc;margin-top:3px}
 .hwx .hk{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#c9dbf2;margin-top:4px}.hwx .hk i{display:inline-block;width:13px;height:6px;border-radius:3px;margin-right:5px;vertical-align:middle}
 .hwx .ha{margin:10px 0 0;font-size:14px;line-height:1.5;color:#fff}.hwx .ha b{color:#fff}
-.hwx .hp{margin:6px 0 0;font-size:11px;color:#8fb0d6}`;
+.hwx .hp{margin:6px 0 0;font-size:11px;color:#8fb0d6}
+.hwx .tl{fill:none;stroke:#b8fff2;stroke-width:2.6}.hwx .wl{fill:none;stroke:#a6c9ff;stroke-width:2.2}.hwx .wb{fill:rgba(255,178,122,.28)}.hwx .gl{stroke:rgba(255,255,255,.12)}
+.hwx .kt{background:#b8fff2}.hwx .kw{background:#a6c9ff}.hwx .kb{background:rgba(255,178,122,.5)}
+/* host: blend into the page it sits in (dhiyavaru, raalhu) using that page's own colours */
+.hwx.host{background:color-mix(in srgb,var(--raise,#eef3f8) 45%,transparent);border:1px solid var(--line,rgba(127,127,127,.25));color:var(--ink,inherit);padding:14px;border-radius:14px;margin-top:18px}
+.hwx.host .hb{background:none;padding:0;color:var(--ink2,inherit);font-weight:700}.hwx.host .hb i{background:var(--accent,var(--sea,#0e7490));color:var(--paper,var(--surface,#fff))}
+.hwx.host h3{font-size:16px;margin:8px 0 4px;color:var(--ink,inherit)}.hwx.host h3 em{font-size:12px;font-weight:500;letter-spacing:0;color:var(--ink2,inherit)}
+.hwx.host .hl,.hwx.host .hv span,.hwx.host .hk,.hwx.host .hx{color:var(--ink2,inherit)}.hwx.host .hl{font-size:12.5px}
+.hwx.host .hv{background:none;border:1px solid var(--line,rgba(127,127,127,.25));padding:9px 12px;border-radius:12px}.hwx.host .hv b{font-size:16px;color:var(--ink,inherit)}
+.hwx.host .ha,.hwx.host .ha b{color:var(--ink,inherit);font-size:13px}.hwx.host .hp{color:var(--ink3,var(--ink2,inherit))}
+.hwx.host svg{height:140px}
+.hwx.host .tl{stroke:var(--accent,var(--sea,#0e7490))}.hwx.host .wl{stroke:var(--ink3,#8aa0b0);stroke-dasharray:5 3}.hwx.host .gl{stroke:var(--line,rgba(127,127,127,.2))}
+.hwx.host .wb{fill:color-mix(in srgb,var(--warn,#f59e0b) 22%,transparent)}
+.hwx.host .kt{background:var(--accent,var(--sea,#0e7490))}.hwx.host .kw{background:var(--ink3,#8aa0b0)}.hwx.host .kb{background:color-mix(in srgb,var(--warn,#f59e0b) 45%,transparent)}`;
   const addCss = () => { if (document.getElementById('hwxCss')) return; const s = document.createElement('style'); s.id = 'hwxCss'; s.textContent = css; document.head.appendChild(s); };
 
   const cache = new Map();
@@ -55,13 +68,13 @@
     const watch = lev.map((l, i) => wav[i] != null && l >= lmin + 0.75 * (lmax - lmin) && wav[i] >= Math.max(0.8, 0.8 * wmax));
     const X = i => i / (N - 1) * 900, YL = v => 200 - (v - lmin) / (lmax - lmin || 1) * 170, YW = v => 200 - v / (wmax * 1.1) * 170;
     let g = '';
-    for (let i = 0; i < N - 1; i++) if (watch[i]) g += `<rect x="${X(i)}" y="10" width="${X(i + 1) - X(i) + 0.5}" height="190" fill="rgba(255,178,122,.28)"/>`;
-    for (let d = 0; d <= 4; d++) { const x = d / 4 * 900; g += `<line x1="${x}" x2="${x}" y1="10" y2="200" stroke="rgba(255,255,255,.12)" vector-effect="non-scaling-stroke"/>`; }
+    for (let i = 0; i < N - 1; i++) if (watch[i]) g += `<rect x="${X(i)}" y="10" width="${X(i + 1) - X(i) + 0.5}" height="190" class="wb"/>`;
+    for (let d = 0; d <= 4; d++) { const x = d / 4 * 900; g += `<line x1="${x}" x2="${x}" y1="10" y2="200" class="gl" vector-effect="non-scaling-stroke"/>`; }
     const ax = [0, 1, 2, 3, 4].map(d => `<span>${d === 0 ? 'now' : hm(t0 + d * 12 * 3600e3) + ' ' + dayOf(t0 + d * 12 * 3600e3).slice(0, 3)}</span>`).join('');
     const lastW = wok.length ? ts[wav.map(v => v != null).lastIndexOf(true)] : 0, part = covered && lastW < ts[N - 1] - 3 * 3600e3 ? ` The wave forecast runs to ${hm(lastW)} ${dayOf(lastW)}.` : '';
     const path = (a, Y) => { let s = '', pen = false; a.forEach((v, i) => { if (v == null) { pen = false; return; } s += `${pen ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; }); return s; };
-    if (wok.length) { const p = path(wav, YW); g += `<path d="${p}" fill="none" stroke="#a6c9ff" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`; }
-    g += `<path d="${path(lev, YL)}" fill="none" stroke="#b8fff2" stroke-width="2.6" vector-effect="non-scaling-stroke"/>`;
+    if (wok.length) { const p = path(wav, YW); g += `<path d="${p}" class="wl" vector-effect="non-scaling-stroke"/>`; }
+    g += `<path d="${path(lev, YL)}" class="tl" vector-effect="non-scaling-stroke"/>`;
     let best = -1, pk = 0; lev.forEach((l, i) => { if (watch[i] && (best < 0 || l > lev[best])) best = i; if (l > lev[pk]) pk = i; });
     const n = esc(o.name || 'this spot'); let v, a;
     if (!covered) { v = '<b>No wave forecast</b><span>for the next two days here yet</span>'; a = `The highest tide at ${n} in the next two days is at <b>${hm(ts[pk])}</b> ${dayOf(ts[pk])} (${sg(lev[pk])} m).`; }
@@ -69,10 +82,10 @@
       a = `Around <b>${hm(ts[best])}</b> ${dayOf(ts[best])} at ${n}, the tide is near its high (${sg(lev[best])} m) while waves are about <b>${f1(wav[best])} m</b>. That is when water will reach furthest up the shore in the next two days${o.ow ? `; the raalhu overwash screening here is <b>${o.ow.toLowerCase()}</b>` : ''}.`; }
     else { v = `<b>Nothing stands out</b><span>big waves and high tide don't meet</span>`;
       a = `In the next two days the biggest waves near ${n} (about ${f1(wmax)} m) do not line up with high tide. The highest tide is at <b>${hm(ts[pk])}</b> ${dayOf(ts[pk])} (${sg(lev[pk])} m), with waves of about ${f1(wav[pk])} m then.`; }
-    return `<div class="hwx" role="region" aria-label="High water watch"><span class="hb"><i>New</i> waves + tides</span>
+    return `<div class="hwx${o.theme === 'dark' ? '' : ' host'}" role="region" aria-label="High water watch"><span class="hb"><i>New</i> waves + tides</span>
 <h3>High water watch <em>at ${n}</em></h3><p class="hl">When does high tide meet the biggest waves? Those hours are when the sea reaches furthest up the beach and over the reef flat.${o.where ? ` Waves from the raalhu forecast at ${esc(o.where)}.` : ''}</p>
 <div class="hv">${v}</div><svg viewBox="0 0 900 202" preserveAspectRatio="none" aria-hidden="true">${g}</svg><div class="hx">${ax}</div>
-<div class="hk"><span><i style="background:#b8fff2"></i>Tide (m)</span><span><i style="background:#a6c9ff"></i>Wave height (m)</span><span><i style="background:rgba(255,178,122,.5)"></i>High tide with big waves</span></div>
+<div class="hk"><span><i class="kt"></i>Tide (m)</span><span><i class="kw"></i>Wave height (m)</span><span><i class="kb"></i>High tide with big waves</span></div>
 <p class="ha">${a}${part}</p><p class="hp">An indicative screening, not a flood or swell warning. Follow the Maldives Meteorological Service and NDMA for warnings.</p></div>`;
   }
   function draw(id, o) {
@@ -100,5 +113,46 @@
       }).catch(() => draw(id, {...o, _w: 1, times: null, hs: null}));
     }).catch(() => { const e = document.getElementById(id); if (e) e.innerHTML = '<p class="hl">The tide data could not be loaded.</p>'; });
   }
-  window.HWatch = {render};
+  /* spring tide calendar */
+  const css2 = `.spx{margin:16px 0 0;padding:18px 20px;border-radius:20px;color:#fff;background:linear-gradient(140deg,#061638 0%,#0b2a63 70%,#0a465c 100%)}
+.spx h3{display:block;font-weight:800;font-size:20px;line-height:1.15;letter-spacing:-.03em;margin:0 0 4px;color:#fff}.spx h3 em{font-style:normal;color:#b8fff2;font-size:inherit;float:none;display:inline}
+.spx .sl{color:#c9dbf2;font-size:13.5px;line-height:1.45;margin:0}
+.spx .sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.spx .sc{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.spx .sc.top{background:rgba(255,178,122,.16);border-color:rgba(255,178,122,.55)}
+.spx .sc small{display:block;font-size:11.5px;color:#9fbbdc;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.spx .sc b{display:block;font-size:17px;font-weight:800;margin:2px 0;color:#fff}.spx .sc span{font-size:12.5px;color:#c9dbf2}
+.spx .sc i{display:inline-block;margin-top:5px;font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#061638;background:#ffb27a;border-radius:999px;padding:2px 8px}
+.spx .sy{margin:12px 0 0;font-size:13.5px;line-height:1.5;color:#fff}.spx .sy b{color:#ffb27a}
+.spx .sp{margin:6px 0 0;font-size:11px;color:#8fb0d6}
+.spx.host{background:color-mix(in srgb,var(--raise,#eef3f8) 45%,transparent);border:1px solid var(--line,rgba(127,127,127,.25));color:var(--ink,inherit);padding:14px;border-radius:14px;margin-top:18px}
+.spx.host h3{font-size:16px;color:var(--ink,inherit)}.spx.host h3 em{font-size:12px;font-weight:500;color:var(--ink2,inherit)}
+.spx.host .sl,.spx.host .sc span,.spx.host .sc small{color:var(--ink2,inherit)}.spx.host .sl{font-size:12.5px}
+.spx.host .sc{background:none;border-color:var(--line,rgba(127,127,127,.25))}.spx.host .sc b,.spx.host .sy{color:var(--ink,inherit)}
+.spx.host .sc.top{background:color-mix(in srgb,var(--warn,#f59e0b) 10%,transparent);border-color:color-mix(in srgb,var(--warn,#f59e0b) 60%,transparent)}
+.spx.host .sc i{background:var(--warn,#f59e0b);color:#1b1206}.spx.host .sy{font-size:13px}.spx.host .sy b{color:var(--ink,inherit)}.spx.host .sp{color:var(--ink3,var(--ink2,inherit))}`;
+  const fmtD = (ms, o) => new Date(ms + MV).toLocaleDateString('en-GB', {timeZone: 'UTC', ...o});
+  const spCache = new Map();
+  function spHtml(o) {
+    const key = o.lat.toFixed(3) + '|' + o.lon.toFixed(3) + '|' + Math.floor(Date.now() / 36e5);
+    let L = spCache.get(key); if (!L) { L = window.TIDES.springs(o.lat, o.lon, 365); spCache.clear(); spCache.set(key, L); }
+    if (!L || !L.length) return '<div class="spx"><p class="sl">No tide data for this spot.</p></div>';
+    const n = esc(o.name || 'this spot'), now = Date.now();
+    const cards = L.slice(0, 4).map(s => `<div class="sc${s.top ? ' top' : ''}"><small>${fmtD(s.time, {weekday: 'short'})} ${fmtD(s.time, {day: 'numeric', month: 'short'})}</small><b>${sg(s.height)} m</b><span>high at ${hm(s.time)}${s.time - now < 48 * 3600e3 ? ' · in the watch' : ''}</span>${s.top ? '<i>Highest of the year</i>' : ''}</div>`).join('');
+    const tops = L.filter(s => s.top), typ = L.reduce((a, s) => a + s.height, 0) / L.length;
+    const topTxt = tops.map(s => `<b>${fmtD(s.time, {day: 'numeric', month: 'short'})}</b> (${sg(s.height)} m)`).join(', ');
+    return `<div class="spx${o.theme === 'dark' ? '' : ' host'}" role="region" aria-label="Coming spring tides"><h3>Coming spring tides <em>at ${n}</em></h3>
+<p class="sl">Every two weeks, around new and full moon, the tide rises higher and falls lower than usual, and channel currents run strongest. Heights are the high tide above mean sea level, including the seasonal rise.</p>
+<div class="sg">${cards}</div>
+<p class="sy">The highest tides in the next 12 months: ${topTxt}. A typical spring high here is about ${sg(typ)} m. On its own a spring tide rarely floods; it matters when it meets a swell, which is what the high water watch checks.</p>
+<p class="sp">From the dhiyavaru tide model. Not a warning.</p></div>`;
+  }
+  function springsCard(el, o) {
+    if (!el) return; if (!document.getElementById('spxCss')) { const s = document.createElement('style'); s.id = 'spxCss'; s.textContent = css2; document.head.appendChild(s); }
+    if (!el.id) el.id = 'spx' + Math.random().toString(36).slice(2, 8); const id = el.id;
+    const go = () => { const e = document.getElementById(id); if (e) e.innerHTML = spHtml(o); };
+    if (window.TIDES && window.TIDES.springs) return go();
+    tides().then(go).catch(() => {});
+  }
+  window.HWatch = {render, springs: springsCard};
 })();
